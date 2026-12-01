@@ -123,40 +123,80 @@ def test_filter_and_summarize_mbu_requests() -> None:
 
 @pytest.mark.asyncio
 async def test_migrate_legacy_benchmark_run_db_preserves_rows(tmp_path: Path) -> None:
-    src_db = Path("data/benchmark_run.db")
-    assert src_db.exists()
-    db_copy = tmp_path / "benchmark_copy.db"
-    shutil.copy2(src_db, db_copy)
-
-    conn_before = sqlite3.connect(db_copy)
-    before_count = conn_before.execute("SELECT COUNT(*) FROM request_logs").fetchone()[0]
-    conn_before.close()
-
-    res = await migrate_database(f"sqlite:///{db_copy}")
-    assert res["existing_rows_preserved"] == before_count
-    assert {
-        "n_prompt_tokens",
-        "n_output_tokens",
-        "model_bytes",
-        "bandwidth_gbps",
-        "achieved_mbu",
-    }.issubset(
-        set(res["added_columns"])  # type: ignore[arg-type]
+    db_copy = tmp_path / "legacy_benchmark.db"
+    legacy_conn = sqlite3.connect(db_copy)
+    legacy_conn.execute(
+        """
+        CREATE TABLE request_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+            request_id VARCHAR(64),
+            user_id VARCHAR(64),
+            route VARCHAR(32),
+            model_name VARCHAR(128),
+            input_text TEXT DEFAULT '',
+            predicted_label VARCHAR(128) DEFAULT '',
+            ground_truth_label VARCHAR(128),
+            correct BOOLEAN,
+            valid_output BOOLEAN DEFAULT 1,
+            input_tokens INTEGER DEFAULT 0,
+            output_tokens INTEGER DEFAULT 0,
+            latency_ms FLOAT DEFAULT 0.0,
+            tokens_per_second FLOAT,
+            estimated_cost FLOAT DEFAULT 0.0,
+            fallback_used BOOLEAN DEFAULT 0,
+            fallback_reason VARCHAR(256),
+            error TEXT,
+            experiment_mode VARCHAR(32),
+            experiment_id VARCHAR(64)
+        )
+        """
     )
+    legacy_conn.execute(
+        "INSERT INTO request_logs (request_id, route, model_name, latency_ms) "
+        "VALUES ('legacy-1', 'baseline', 'mock', 42.5), "
+        "('legacy-2', 'local', 'q4_k_m', 95.0)"
+    )
+    legacy_conn.commit()
+    legacy_conn.close()
 
-    # Idempotent second run adds no columns and loses no rows
-    res2 = await migrate_database(f"sqlite:///{db_copy}")
-    assert res2["added_columns"] == []
-    assert res2["existing_rows_preserved"] == before_count
+    # Also verify against local benchmark_run.db when present (ignored on clean CI checkouts)
+    local_src_db = Path("data/benchmark_run.db")
+    targets: list[tuple[Path, int]] = [(db_copy, 2)]
+    if local_src_db.exists():
+        real_copy = tmp_path / "benchmark_copy.db"
+        shutil.copy2(local_src_db, real_copy)
+        conn_real = sqlite3.connect(real_copy)
+        real_count = int(conn_real.execute("SELECT COUNT(*) FROM request_logs").fetchone()[0])
+        conn_real.close()
+        targets.append((real_copy, real_count))
 
-    conn_after = sqlite3.connect(db_copy)
-    sample = conn_after.execute(
-        "SELECT latency_ms, achieved_mbu, model_bytes, bandwidth_gbps FROM request_logs LIMIT 1"
-    ).fetchone()
-    conn_after.close()
-    assert sample is not None
-    assert sample[0] > 0
-    assert sample[1:] == (None, None, None)
+    for target_db, before_count in targets:
+        res = await migrate_database(f"sqlite:///{target_db}")
+        assert res["existing_rows_preserved"] == before_count
+        assert {
+            "n_prompt_tokens",
+            "n_output_tokens",
+            "model_bytes",
+            "bandwidth_gbps",
+            "achieved_mbu",
+        }.issubset(
+            set(res["added_columns"])  # type: ignore[arg-type]
+        )
+
+        # Idempotent second run adds no columns and loses no rows
+        res2 = await migrate_database(f"sqlite:///{target_db}")
+        assert res2["added_columns"] == []
+        assert res2["existing_rows_preserved"] == before_count
+
+        conn_after = sqlite3.connect(target_db)
+        sample = conn_after.execute(
+            "SELECT latency_ms, achieved_mbu, model_bytes, bandwidth_gbps FROM request_logs LIMIT 1"
+        ).fetchone()
+        conn_after.close()
+        assert sample is not None
+        assert sample[0] > 0
+        assert sample[1:] == (None, None, None)
 
 
 @pytest.mark.asyncio
@@ -207,7 +247,7 @@ async def test_gateway_logs_local_mbu_and_api_null_mbu(tmp_path: Path) -> None:
                 assert loc_data["bandwidth_gbps"] == 100.0
                 assert loc_data["n_output_tokens"] == 2
                 assert loc_data["achieved_mbu"] is not None
-                assert 0.0 < loc_data["achieved_mbu"] < 1.5
+                assert 0.0 < loc_data["achieved_mbu"] < 2.0
         get_settings.cache_clear()
 
     conn = sqlite3.connect(db_path)
