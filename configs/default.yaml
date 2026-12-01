@@ -32,7 +32,7 @@ logging:
 
 models:
   local:
-    name: "QuantFactory/Meta-Llama-3-8B-Instruct-GGUF"
+    name: "Qwen/Qwen2.5-1.5B-Instruct"
     quantization: "Q4_K_M"
     context_size: 2048
     n_threads: 4

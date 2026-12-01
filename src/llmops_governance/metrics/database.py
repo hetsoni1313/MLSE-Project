@@ -5,8 +5,9 @@ from __future__ import annotations
 import os
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from typing import Any, cast
 
-from sqlalchemy import inspect, text
+from sqlalchemy import Connection, inspect, text
 from sqlalchemy.ext.asyncio import (
     AsyncConnection,
     AsyncEngine,
@@ -37,16 +38,15 @@ _REQUEST_LOG_MIGRATION_COLUMNS: dict[str, str] = {
 
 def _apply_request_log_migrations_sync(sync_conn: object) -> list[str]:
     """Add missing columns to `request_logs` on pre-existing databases."""
-    inspector = inspect(sync_conn)  # type: ignore[arg-type]
+    conn = cast("Connection", sync_conn)
+    inspector = inspect(conn)
     if "request_logs" not in inspector.get_table_names():
         return []
     existing = {col["name"] for col in inspector.get_columns("request_logs")}
     added: list[str] = []
     for col_name, col_sql_type in _REQUEST_LOG_MIGRATION_COLUMNS.items():
         if col_name not in existing:
-            sync_conn.execute(  # type: ignore[attr-defined]
-                text(f"ALTER TABLE request_logs ADD COLUMN {col_name} {col_sql_type}")
-            )
+            conn.execute(text(f"ALTER TABLE request_logs ADD COLUMN {col_name} {col_sql_type}"))
             added.append(col_name)
     return added
 
@@ -60,7 +60,7 @@ class DatabaseManager:
     """Manages async database connections with auto-detection of backend."""
 
     def __init__(self, url: str | None = None) -> None:
-        self._url = url or os.getenv("DATABASE_URL", "sqlite+aiosqlite:///./data/llmops.db")
+        self._url: str = url or os.getenv("DATABASE_URL") or "sqlite+aiosqlite:///./data/llmops.db"
         self._engine: AsyncEngine | None = None
         self._session_factory: async_sessionmaker[AsyncSession] | None = None
 
@@ -70,8 +70,8 @@ class DatabaseManager:
 
     async def initialize(self) -> None:
         """Create engine, session factory, tables, and apply idempotent column migrations."""
-        connect_args = {}
-        pool_kwargs = {}
+        connect_args: dict[str, Any] = {}
+        pool_kwargs: dict[str, Any] = {}
 
         if self.is_sqlite:
             connect_args = {"check_same_thread": False}

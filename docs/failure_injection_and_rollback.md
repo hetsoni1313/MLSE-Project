@@ -67,7 +67,7 @@ The **LLMOps Cost & Latency Governance Platform** implements an industrial-grade
 
 ## 2. Injected Failure Modes
 
-The platform includes a dedicated `FaultInjectionBackend` ([gateway/backends/fault_injection.py](file:///Users/hetkatrodiya/Desktop/SEM-3/Machine%20Learning%20System%20Engneering/Project/MLSE-Project/gateway/backends/fault_injection.py)) that wraps the local inference engine and supports 6 distinct failure mechanisms:
+The platform includes a dedicated `FaultInjectionBackend` ([`gateway/backends/fault_injection.py`](../gateway/backends/fault_injection.py)) that wraps the local inference engine and supports 6 distinct failure mechanisms:
 
 | Failure Mode | Trigger Mechanism | Expected System Response | Client Impact |
 |---|---|---|---|
@@ -82,18 +82,22 @@ The platform includes a dedicated `FaultInjectionBackend` ([gateway/backends/fau
 
 ## 3. Threshold Configuration and Safety Rules
 
-Configured in `configs/thresholds.yaml` and instantiated via `RollbackSettings` ([src/llmops_governance/config/settings.py](file:///Users/hetkatrodiya/Desktop/SEM-3/Machine%20Learning%20System%20Engneering/Project/MLSE-Project/src/llmops_governance/config/settings.py)):
+Configured in `configs/thresholds.yaml` and instantiated via `RollbackSettings` ([`src/llmops_governance/config/settings.py`](../src/llmops_governance/config/settings.py)):
 
 ```yaml
-rollback:
-  enabled: true
-  evaluation_window: 100         # Rolling evaluation window of recent requests
-  min_labelled_samples: 30       # Safety barrier: never rollback accuracy without statistical mass
-  min_accuracy: 0.85             # Minimum acceptable classification accuracy (85%)
-  max_error_rate: 0.05           # Maximum allowable error rate (5%)
-  max_p95_latency_ms: 5000.0     # Maximum allowable p95 response time (5,000ms)
-  check_interval_seconds: 30     # Background evaluation cycle frequency
-  local_percentage_on_rollback: 0 # Target local percentage when rollback triggers
+thresholds:
+  rollback:
+    min_accuracy: 0.75
+    max_error_rate: 0.05
+    max_p95_latency_ms: 5000
+    max_p95_ttft_ms: 3000
+    max_p95_tpot_ms: 150
+    evaluation_window: 300
+    min_labelled_samples: 50
+    context_buckets:
+      short:  {max_tokens: 512,  max_p95_tpot_ms: 150}
+      medium: {max_tokens: 2048, max_p95_tpot_ms: 200}
+      long:   {max_tokens: null, max_p95_tpot_ms: 300}
 ```
 
 ### Safety Rules

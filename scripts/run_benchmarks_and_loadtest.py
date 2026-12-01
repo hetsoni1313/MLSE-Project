@@ -2,8 +2,8 @@
 """Execute full evaluation benchmarks and load test suite across all 7 scenarios.
 
 Saves structured results to:
-  - submission/results/actual_loadtest_results.json
-  - submission/results/actual_evaluation.json
+  - experiments/results/actual_loadtest_results.json
+  - experiments/results/actual_evaluation.json
 """
 
 from __future__ import annotations
@@ -163,7 +163,7 @@ def main() -> int:
             print(f"  ✓ QPS: {qps:.1f} | Mean Lat: {loadtest_results[name]['mean_latency_ms']}ms | Fallbacks: {scenario_fallbacks}")
 
     # Output loadtest results
-    submission_dir = _ROOT / "submission" / "results"
+    submission_dir = _ROOT / "experiments" / "results"
     submission_dir.mkdir(parents=True, exist_ok=True)
     with open(submission_dir / "actual_loadtest_results.json", "w") as f:
         json.dump(loadtest_results, f, indent=2)

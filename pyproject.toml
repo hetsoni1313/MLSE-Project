@@ -55,9 +55,6 @@ dev = [
     "pre-commit>=3.6.0",
 ]
 
-[project.scripts]
-llmops = "llmops_governance.cli:main"
-
 [tool.setuptools.packages.find]
 where = ["src"]
 

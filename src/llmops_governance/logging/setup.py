@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 import logging.handlers
 import sys
-from typing import Any
+from typing import Any, cast
 
 import structlog
 
@@ -178,4 +178,4 @@ def get_logger(name: str) -> structlog.stdlib.BoundLogger:
     if not _CONFIGURED:
         configure_logging()
 
-    return structlog.get_logger(name)
+    return cast("structlog.stdlib.BoundLogger", structlog.get_logger(name))

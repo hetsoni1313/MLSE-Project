@@ -131,9 +131,8 @@ class LlamaStreamClient:
         model_name: str = "local-gguf",
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
-        self._server_url = (
-            server_url or os.getenv("LLAMA_SERVER_URL", "http://127.0.0.1:8081")
-        ).rstrip("/")
+        base = server_url or os.getenv("LLAMA_SERVER_URL") or "http://127.0.0.1:8081"
+        self._server_url = base.rstrip("/")
         self._timeout_ms = timeout_ms
         self._model_name = model_name
         self._transport = transport
@@ -382,18 +381,18 @@ class _SimulatedSSEStream(httpx.AsyncByteStream):
             if self._ttft_delay_s > 0:
                 await asyncio.sleep(self._ttft_delay_s)
             if self._openai_format:
-                chunk = {
+                empty_openai: dict[str, Any] = {
                     "choices": [{"delta": {}, "finish_reason": "stop"}],
                     "usage": {"prompt_tokens": self._prompt_tokens, "completion_tokens": 0},
                 }
-                yield f"data: {json.dumps(chunk)}\n\ndata: [DONE]\n\n".encode()
+                yield f"data: {json.dumps(empty_openai)}\n\ndata: [DONE]\n\n".encode()
             else:
-                chunk = {
+                empty_native: dict[str, Any] = {
                     "content": "",
                     "stop": True,
                     "timings": {"prompt_n": self._prompt_tokens, "predicted_n": 0},
                 }
-                yield f"data: {json.dumps(chunk)}\n\n".encode()
+                yield f"data: {json.dumps(empty_native)}\n\n".encode()
             return
 
         for idx, tok in enumerate(self._tokens):
@@ -403,7 +402,7 @@ class _SimulatedSSEStream(httpx.AsyncByteStream):
             is_last = idx == len(self._tokens) - 1
             out_n = self._usage_tokens if self._usage_tokens is not None else len(self._tokens)
             if self._openai_format:
-                chunk: dict[str, Any] = {
+                oa_chunk: dict[str, Any] = {
                     "choices": [
                         {
                             "delta": {"content": tok},
@@ -412,29 +411,29 @@ class _SimulatedSSEStream(httpx.AsyncByteStream):
                     ]
                 }
                 if is_last:
-                    chunk["usage"] = {
+                    oa_chunk["usage"] = {
                         "prompt_tokens": self._prompt_tokens,
                         "completion_tokens": out_n,
                     }
                     if self._extra_timings:
-                        chunk["timings"] = {
+                        oa_chunk["timings"] = {
                             "prompt_n": self._prompt_tokens,
                             "predicted_n": out_n,
                             **self._extra_timings,
                         }
-                yield f"data: {json.dumps(chunk)}\n\n".encode()
+                yield f"data: {json.dumps(oa_chunk)}\n\n".encode()
             else:
-                chunk = {
+                native_chunk: dict[str, Any] = {
                     "content": tok,
                     "stop": is_last,
                 }
                 if is_last:
-                    chunk["timings"] = {
+                    native_chunk["timings"] = {
                         "prompt_n": self._prompt_tokens,
                         "predicted_n": out_n,
                         **(self._extra_timings or {}),
                     }
-                yield f"data: {json.dumps(chunk)}\n\n".encode()
+                yield f"data: {json.dumps(native_chunk)}\n\n".encode()
 
         if self._openai_format:
             yield b"data: [DONE]\n\n"

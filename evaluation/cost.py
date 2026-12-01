@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 
 @dataclass
@@ -100,7 +101,7 @@ class CostCalculator:
             }
         return results
 
-    def generate_report(self) -> dict:
+    def generate_report(self) -> dict[str, Any]:
         """Generate a complete cost analysis report."""
         return {
             "assumptions": {
