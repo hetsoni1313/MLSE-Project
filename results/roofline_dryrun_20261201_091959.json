@@ -1,0 +1,211 @@
+{
+  "benchmark": "roofline",
+  "timestamp": "2026-12-01T09:19:59.427805+00:00",
+  "git_sha": "29209de",
+  "model_file": [
+    "/Users/hetkatrodiya/.cache/llmops-governance/models/qwen2.5-1.5b-instruct-f16.gguf",
+    "/Users/hetkatrodiya/.cache/llmops-governance/models/qwen2.5-1.5b-instruct-q8_0.gguf",
+    "/Users/hetkatrodiya/.cache/llmops-governance/models/qwen2.5-1.5b-instruct-q4_k_m.gguf"
+  ],
+  "is_dry_run": true,
+  "hardware": {
+    "cpu": "Apple M4",
+    "cpu_cores_logical": 10,
+    "gpu": "Apple M4 Integrated Metal GPU (Unified Memory)",
+    "ram_bytes": 17179869184,
+    "ram_gb": 16.0,
+    "os": "Darwin 27.0.0",
+    "arch": "arm64",
+    "python_version": "3.13.5",
+    "profile": "apple_m4_16gb",
+    "llama_cpp_version": "not_installed",
+    "threads": 4,
+    "n_gpu_layers": 0,
+    "bandwidth_source": "configured_peak",
+    "configured_peak_bandwidth_gbps": 120.0,
+    "measured_stream_bandwidth_gbps": 84.678,
+    "effective_bandwidth_gbps": 120.0
+  },
+  "n_predict": 16,
+  "prompt_len_target": 32,
+  "repeats": 3,
+  "warmup": 1,
+  "bandwidth_gbps": 120.0,
+  "baseline": "F16",
+  "verdict": "Q4_K_M predicted speedup 3.13x vs measured 2.13x (vs F16, gap +32.1%)",
+  "explanation": "Measured speedup falls 32.1% short of byte-size scaling because quantized block unpacking/dequantization adds integer/SIMD ALU instructions per weight block, fixed kernel launch/sampling overheads do not shrink with weights at batch size 1, and CPU/Metal cache-line effects attenuate linear bandwidth scaling.",
+  "markdown_table": "| Variant | Model (GB) | Pred TPOT (ms) | Median TPOT (ms) | Mean\u00b1Std (ms) | p95 TPOT (ms) | Achieved BW (GB/s) | MBU | Pred Speedup | Meas Speedup |\n|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n| F16 | 3.090 | 25.75 | 26.22 | 26.21 \u00b1 0.03 | 26.23 | 117.86 | 98.2% | 1.00x | 1.00x |\n| Q8_0 | 1.650 | 13.75 | 19.78 | 19.78 \u00b1 0.03 | 19.81 | 83.44 | 69.5% | 1.87x | 1.33x |\n| Q4_K_M | 0.986 | 8.22 | 12.32 | 12.35 \u00b1 0.06 | 12.42 | 80.00 | 66.7% | 3.13x | 2.13x |",
+  "chart_path": "docs/img/roofline_dryrun.png",
+  "variants": [
+    {
+      "variant": "F16",
+      "model_path": "/Users/hetkatrodiya/.cache/llmops-governance/models/qwen2.5-1.5b-instruct-f16.gguf",
+      "model_bytes": 3090000000,
+      "model_gb": 3.09,
+      "predicted_tpot_ms": 25.75,
+      "mean_tpot_ms": 26.2115,
+      "median_tpot_ms": 26.2182,
+      "p95_tpot_ms": 26.2337,
+      "std_tpot_ms": 0.0261,
+      "achieved_bandwidth_gbps": 117.857,
+      "mbu": 0.9821,
+      "predicted_speedup": 1.0,
+      "measured_speedup": 1.0,
+      "speedup_gap_pct": 0.0,
+      "repeats": 3,
+      "warmup": 1
+    },
+    {
+      "variant": "Q8_0",
+      "model_path": "/Users/hetkatrodiya/.cache/llmops-governance/models/qwen2.5-1.5b-instruct-q8_0.gguf",
+      "model_bytes": 1650000000,
+      "model_gb": 1.65,
+      "predicted_tpot_ms": 13.75,
+      "mean_tpot_ms": 19.7803,
+      "median_tpot_ms": 19.7754,
+      "p95_tpot_ms": 19.81,
+      "std_tpot_ms": 0.0276,
+      "achieved_bandwidth_gbps": 83.437,
+      "mbu": 0.6953,
+      "predicted_speedup": 1.873,
+      "measured_speedup": 1.326,
+      "speedup_gap_pct": 29.21,
+      "repeats": 3,
+      "warmup": 1
+    },
+    {
+      "variant": "Q4_K_M",
+      "model_path": "/Users/hetkatrodiya/.cache/llmops-governance/models/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "model_bytes": 986000000,
+      "model_gb": 0.986,
+      "predicted_tpot_ms": 8.2167,
+      "mean_tpot_ms": 12.3523,
+      "median_tpot_ms": 12.3245,
+      "p95_tpot_ms": 12.4201,
+      "std_tpot_ms": 0.0591,
+      "achieved_bandwidth_gbps": 80.003,
+      "mbu": 0.6667,
+      "predicted_speedup": 3.134,
+      "measured_speedup": 2.127,
+      "speedup_gap_pct": 32.12,
+      "repeats": 3,
+      "warmup": 1
+    }
+  ],
+  "raw_runs": {
+    "F16": [
+      {
+        "iter": 0,
+        "is_warmup": true,
+        "ttft_ms": 13.717958936467767,
+        "tpot_ms": 26.088611067583162,
+        "total_ms": 405.0471249502152,
+        "n_output_tokens": 16,
+        "n_prompt_tokens": 32
+      },
+      {
+        "iter": 1,
+        "is_warmup": false,
+        "ttft_ms": 14.607541961595416,
+        "tpot_ms": 26.182716665789485,
+        "total_ms": 407.3482919484377,
+        "n_output_tokens": 16,
+        "n_prompt_tokens": 32
+      },
+      {
+        "iter": 2,
+        "is_warmup": false,
+        "ttft_ms": 13.789542019367218,
+        "tpot_ms": 26.2181833308811,
+        "total_ms": 407.0622919825837,
+        "n_output_tokens": 16,
+        "n_prompt_tokens": 32
+      },
+      {
+        "iter": 3,
+        "is_warmup": false,
+        "ttft_ms": 14.209417044185102,
+        "tpot_ms": 26.233711062620085,
+        "total_ms": 407.71508298348635,
+        "n_output_tokens": 16,
+        "n_prompt_tokens": 32
+      }
+    ],
+    "Q8_0": [
+      {
+        "iter": 0,
+        "is_warmup": true,
+        "ttft_ms": 13.820959022268653,
+        "tpot_ms": 19.832188861134153,
+        "total_ms": 311.3037919392809,
+        "n_output_tokens": 16,
+        "n_prompt_tokens": 32
+      },
+      {
+        "iter": 1,
+        "is_warmup": false,
+        "ttft_ms": 14.602500014007092,
+        "tpot_ms": 19.809972199921805,
+        "total_ms": 311.7520830128342,
+        "n_output_tokens": 16,
+        "n_prompt_tokens": 32
+      },
+      {
+        "iter": 2,
+        "is_warmup": false,
+        "ttft_ms": 14.19804198667407,
+        "tpot_ms": 19.775416670988005,
+        "total_ms": 310.8292920514941,
+        "n_output_tokens": 16,
+        "n_prompt_tokens": 32
+      },
+      {
+        "iter": 3,
+        "is_warmup": false,
+        "ttft_ms": 14.669666066765785,
+        "tpot_ms": 19.755513935039442,
+        "total_ms": 311.0023750923574,
+        "n_output_tokens": 16,
+        "n_prompt_tokens": 32
+      }
+    ],
+    "Q4_K_M": [
+      {
+        "iter": 0,
+        "is_warmup": true,
+        "ttft_ms": 14.657083083875477,
+        "tpot_ms": 12.313997194481393,
+        "total_ms": 199.36704100109637,
+        "n_output_tokens": 16,
+        "n_prompt_tokens": 32
+      },
+      {
+        "iter": 1,
+        "is_warmup": false,
+        "ttft_ms": 14.05920903198421,
+        "tpot_ms": 12.324522202834487,
+        "total_ms": 198.92704207450151,
+        "n_output_tokens": 16,
+        "n_prompt_tokens": 32
+      },
+      {
+        "iter": 2,
+        "is_warmup": false,
+        "ttft_ms": 14.044167008250952,
+        "tpot_ms": 12.31228606775403,
+        "total_ms": 198.7284580245614,
+        "n_output_tokens": 16,
+        "n_prompt_tokens": 32
+      },
+      {
+        "iter": 3,
+        "is_warmup": false,
+        "ttft_ms": 14.012917061336339,
+        "tpot_ms": 12.420136062428355,
+        "total_ms": 200.31495799776167,
+        "n_output_tokens": 16,
+        "n_prompt_tokens": 32
+      }
+    ]
+  }
+}
