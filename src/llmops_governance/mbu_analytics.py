@@ -51,7 +51,14 @@ def compute_safe_request_mbu(
     error: str | None = None,
 ) -> float | None:
     """Compute per-request MBU safely; returns None instead of inf/NaN on invalid or API rows."""
-    if error or not backend or not backend.startswith("local"):
+    if (
+        error
+        or not backend
+        or not backend.startswith("local")
+        or model_bytes is None
+        or tpot_ms is None
+        or bandwidth_gbps is None
+    ):
         return None
     if not (
         _is_positive_finite(model_bytes)

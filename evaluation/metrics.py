@@ -102,9 +102,11 @@ def compute_per_class_accuracy(
     return result
 
 
-def compute_confusion_counts(predictions: list[str], ground_truth: list[str]) -> dict[str, Counter]:
+def compute_confusion_counts(
+    predictions: list[str], ground_truth: list[str]
+) -> dict[str, Counter[str]]:
     """Build confusion matrix as dict of Counters: gt_label -> Counter(pred_label -> count)."""
-    confusion: dict[str, Counter] = defaultdict(Counter)
+    confusion: dict[str, Counter[str]] = defaultdict(Counter)
     for pred, gt in zip(predictions, ground_truth, strict=False):
         confusion[gt][pred] += 1
     return dict(confusion)

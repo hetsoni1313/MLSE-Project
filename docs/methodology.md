@@ -61,7 +61,7 @@ For closed-set intent classification across 77 canonical Banking77 labels, **gre
   ```bash
   python scripts/benchmark_decoding.py --dataset data/splits/golden_test.json --limit 50 --seeds 3
   ```
-- **Current status:** Awaiting live `llama-server` + GGUF model deployment (`docs/BLOCKERS.md`); pipeline, entropy/diversity calculations, and chart generation (`docs/img/decoding_accuracy_vs_diversity_dryrun.png`) are verified under `--dry-run`.
+- **Current status:** Local `llama-server` + GGUF model deployment prerequisites are listed in [`docs/limitations.md`](limitations.md); the benchmark pipeline, entropy/diversity metrics, and chart export (`docs/img/decoding_accuracy_vs_diversity_dryrun.png`) are verified under `--dry-run`.
 
 ## Quantization Tradeoff
 
@@ -80,7 +80,7 @@ We evaluate `F16`, `Q8_0`, and `Q4_K_M` quantizations on identical Banking77 gol
   # Recompute all statistics from saved raw predictions without calling llama-server
   python scripts/benchmark_quantization.py --recompute-from results/quantization_predictions_<ts>.json
   ```
-- **Current status:** Local `F16`/`Q8_0`/`Q4_K_M` `.gguf` files and `llama-quantize`/`llama-server` binaries are not yet installed in the workspace (`docs/BLOCKERS.md`). Missing variants are explicitly reported (exit code `2` in live mode) rather than fabricating metrics, and pipeline + statistical computation + `notebooks/quantization_tradeoff.ipynb` are verified under `--dry-run` (`results/quantization_dryrun_*.json`).
+- **Current status:** Live runs require local `F16`/`Q8_0`/`Q4_K_M` GGUF weights and `llama-server` ([`docs/limitations.md`](limitations.md)); missing variants exit cleanly with status `2`, and statistical pipelines + `notebooks/quantization_tradeoff.ipynb` are verified via `--dry-run`.
 
 ## KV Cache & Context-Length Scaling
 
@@ -91,5 +91,5 @@ During autoregressive decoding at prompt length $L$, every generated token must 
   ```bash
   python scripts/benchmark_context_scaling.py --model Q4_K_M --lengths 128 256 512 1024 2048 4096 --repeats 5
   ```
-- **Current status:** Awaiting local GGUF + `llama-server` (`docs/BLOCKERS.md`); KV math, linear fit, bucketed rollback SLOs, and chart pipeline (`docs/img/context_scaling_dryrun.png`) are verified under `--dry-run`.
+- **Current status:** Local GGUF + `llama-server` prerequisites are documented in [`docs/limitations.md`](limitations.md); KV math, OLS fit, bucketed rollback SLOs, and chart pipeline (`docs/img/context_scaling_dryrun.png`) are verified under `--dry-run`.
 

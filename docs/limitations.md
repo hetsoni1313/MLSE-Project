@@ -1,33 +1,18 @@
-# Known Limitations
+# Known Limitations & Local Prerequisites
 
 ## Model & Data
-- Fine-tuned model accuracy depends on Colab training quality and may not match commercial API
-- Banking77 is a research dataset; real customer messages may differ in distribution
-- The golden test set (500 examples) is relatively small for statistical significance per-class
+- Fine-tuned model accuracy depends on training convergence in `training/notebooks/colab_finetuning.ipynb`.
+- Banking77 is a 77-class customer-banking research benchmark; production traffic may introduce domain shift.
+- Short-output intent labels (~1–10 tokens) yield noisy per-request TPOT/MBU measurements because single-token responses have undefined TPOT (`None`) and short outputs are sensitive to HTTP/SSE chunk scheduling overhead. Sustained generation telemetry (`n_output_tokens >= 16` in `configs/hardware.yaml`, or `scripts/benchmark_roofline.py --n-predict 128 --ignore-eos`) is required for accurate bandwidth measurement.
 
-## Infrastructure
-- Local model requires llama.cpp installation and model download (~1-2GB)
-- Apple Silicon Metal acceleration requires native llama.cpp (not containerized)
-- Docker containers may not provide GPU acceleration on macOS
-- 16GB RAM limits concurrent inference capacity
+## Local Serving & External Prerequisites
+Without external GGUF artifacts or cloud credentials, the gateway and unit suite run using `MockBaselineBackend` and `--dry-run` mock SSE transports (never reported as live model measurements):
 
-## Cost Analysis
-- API pricing changes frequently; configured prices may become outdated
-- Local cost estimates depend on assumptions about hardware utilization
-- Break-even analysis assumes 24/7 operation for local hosting
+- **Local GGUF inference (`llama.cpp`):** Install `llama.cpp` (`brew install llama.cpp`) so `llama-server` and `llama-quantize` are in `PATH`, and place fine-tuned Qwen2.5-1.5B GGUFs (`F16`, `Q8_0`, `Q4_K_M`, optional `0.5B` draft) under `~/.cache/llmops-governance/models/` (override via `MODEL_CACHE_DIR` or `--model-dir`).
+- **Commercial API baseline:** Export `OPENAI_API_KEY` (or configure `.env` from `.env.example`) for live GPT-4o-mini benchmarking and Mode B cascade verification.
+- **Fine-tuning hardware:** 16 GB unified memory on MacBook Air is suited for quantized serving and evaluation rather than full GPU fine-tuning (use Google Colab / Kaggle T4 for training).
 
-## Routing & Resilience
-- Accuracy-based rollback requires ground-truth labels in requests (evaluation harness only)
-- Sticky routing changes assignments when percentages change
-- Circuit breaker recovery requires manual reset or timeout
-
-## Evaluation
-- Mock baseline provides deterministic but simplified predictions (not real API accuracy)
-- Without an API key, baseline evaluation reflects mock behavior only
-- Per-class metrics may be unreliable for rare classes with few test examples
-
-## External Dependencies
-- OpenAI API key required for real baseline evaluation
-- Google Colab required for fine-tuning (not possible on MacBook Air)
-- HuggingFace connectivity required for dataset download
-
+## Hardware & Container Constraints
+- Apple Silicon Metal GPU acceleration requires running native macOS `llama-server`; Docker containers on macOS run Linux CPU emulation without Metal passthrough.
+- Break-even and machine-cost estimates depend on configured hourly utilization assumptions in `configs/pricing.yaml`.
+- Accuracy-triggered automatic rollback requires `min_labelled_samples` ground-truth labels in requests.

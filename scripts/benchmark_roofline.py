@@ -218,7 +218,7 @@ async def run_roofline(args: argparse.Namespace) -> int:
                 f"  llama-server in PATH: {has_llama}\n"
                 "  Run with --dry-run to validate the roofline pipeline with mock SSE streams,\n"
                 "  or install llama.cpp (`brew install llama.cpp`) and place GGUFs in\n"
-                "  ~/.cache/llmops-governance/models/ (see docs/BLOCKERS.md).\n"
+                "  ~/.cache/llmops-governance/models/ (see docs/limitations.md).\n"
             )
             return 2
 

@@ -140,7 +140,7 @@ async def run_context_scaling(args: argparse.Namespace) -> int:
     if not args.dry_run and not model_path.exists():
         sys.stderr.write(
             f"BLOCKED: Model file not found at {model_path}. "
-            "See docs/BLOCKERS.md or pass --dry-run to verify the pipeline.\n"
+            "See docs/limitations.md or pass --dry-run to verify the pipeline.\n"
         )
         return 2
     if (
@@ -150,7 +150,7 @@ async def run_context_scaling(args: argparse.Namespace) -> int:
     ):
         sys.stderr.write(
             "BLOCKED: llama-server not found in PATH and CONTEXT_EXTERNAL_SERVER is unset. "
-            "See docs/BLOCKERS.md or pass --dry-run.\n"
+            "See docs/limitations.md or pass --dry-run.\n"
         )
         return 2
 

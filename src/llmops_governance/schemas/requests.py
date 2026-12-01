@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -42,7 +43,7 @@ class ClassifyResponse(BaseModel):
     bandwidth_gbps: float | None = None
     achieved_mbu: float | None = None
     decoding_strategy: str = "greedy"
-    decoding_params: dict = Field(default_factory=dict)
+    decoding_params: dict[str, Any] = Field(default_factory=dict)
     fallback_used: bool = False
     fallback_reason: str | None = None
     model_name: str
@@ -74,4 +75,4 @@ class HealthResponse(BaseModel):
     baseline_api: bool = False
     timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC))
     version: str = "0.1.0"
-    details: dict = Field(default_factory=dict)
+    details: dict[str, Any] = Field(default_factory=dict)

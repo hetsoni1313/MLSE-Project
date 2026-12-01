@@ -81,10 +81,10 @@ def resolve_model_spec(spec: str, model_dir: str | Path | None = None) -> tuple[
     if candidate.exists() and candidate.is_file():
         return _infer_variant_label(candidate.stem), candidate
 
-    cache_dir = Path(
-        model_dir
-        or os.getenv("MODEL_CACHE_DIR", os.path.expanduser("~/.cache/llmops-governance/models"))
+    default_dir = os.getenv("MODEL_CACHE_DIR") or os.path.expanduser(
+        "~/.cache/llmops-governance/models"
     )
+    cache_dir = Path(model_dir or default_dir)
     norm = spec.strip().lower()
     if cache_dir.exists():
         for gguf in sorted(cache_dir.glob("*.gguf")):
@@ -350,7 +350,7 @@ def load_latest_roofline_report(
     for path in candidates:
         try:
             with path.open() as fh:
-                payload = json.load(fh)
+                payload: dict[str, Any] = json.load(fh)
         except (OSError, json.JSONDecodeError):
             continue
         if payload.get("is_dry_run") and not include_dry_run:

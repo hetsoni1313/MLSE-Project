@@ -1,35 +1,42 @@
 # Implementation Decisions
 
-## 1. Python 3.13 (not 3.12)
-The developer machine has Python 3.13.5 installed; Python 3.12 is not available. `pyproject.toml` requires `>=3.11` for broad compatibility.
+## 1. Python Compatibility
+Developed and tested on Python 3.13.5 (Apple Silicon ARM64), with `pyproject.toml` supporting Python `>= 3.11` for portability.
 
-## 2. SQLite as Default Database
-PostgreSQL is the production database (via Docker Compose), but SQLite is used by default for development. This avoids requiring Docker/PostgreSQL for local development. The `DatabaseManager` auto-detects the backend from the URL.
+## 2. Dual Database Support (SQLite & PostgreSQL)
+PostgreSQL (`asyncpg`) is configured for multi-container Docker Compose deployments, while local development and tests use zero-setup SQLite (`aiosqlite`) via `DatabaseManager`.
 
-## 3. Mock Baseline Backend
-When no `OPENAI_API_KEY` is configured, the gateway uses `MockBaselineBackend` with deterministic keyword-based predictions. This is clearly labeled in responses and logs. Real API results are never fabricated.
+## 3. Mock Baseline Fallback
+When `OPENAI_API_KEY` is unset, `MockBaselineBackend` provides deterministic keyword-based predictions so the gateway, routing policies, and CI run offline without fabricating live API metrics.
 
-## 4. Async-First Design
-The gateway uses async throughout (FastAPI, httpx, SQLAlchemy async, asyncio). Non-blocking request logging prevents database writes from blocking responses.
+## 4. Async-First Architecture
+FastAPI, `httpx` SSE streaming, SQLAlchemy 2.0 async sessions, and background `asyncio.Queue` request logging (`RequestLogger`) ensure DB writes never block inference latency. On shutdown, `RequestLogger.stop()` enqueues a sentinel to drain queued records cleanly before closing the engine.
 
-## 5. Pydantic v2 for Validation
-All request/response schemas use Pydantic v2 for runtime type validation, serialization, and documentation via OpenAPI.
+## 5. Runtime Validation & Deterministic Routing
+Request/response payloads and settings use Pydantic v2 (`Settings.from_yaml()` reads nested YAML configs cleanly). Sticky routing maps SHA-256 hashes of `user_id` into `[0, 100)` buckets for reproducible traffic splits without shared state.
 
-## 6. Deterministic Sticky Routing
-SHA-256 hash of user_id mapped to [0, 100) bucket provides deterministic, reproducible routing assignment without random state.
+## 6. Resilience & Rollback Safety Guards
+- Circuit breaker state machine (`CLOSED` -> `OPEN` -> `HALF_OPEN`) isolates local server outages.
+- Instant failover to the commercial API prevents client 5xx errors during local failures.
+- Automatic rollback is guarded by sample minimums (`min_labelled_samples`) and requires explicit admin recovery (`POST /admin/reset-rollback`).
 
-## 7. Rollback Safety Guards
-- Accuracy rollback requires `min_labelled_samples` ground-truth labels (prevents false triggers)
-- Duplicate rollback prevention via `is_rolled_back` flag
-- Recovery only through explicit admin action (not automatic)
-- All events persisted to database
+## 7. Fault Injection Isolation
+Fault injection wraps only the local backend and is disabled unless `FAULT_INJECTION_ENABLED=true`.
 
-## 8. Fault Injection Isolation
-Fault injection is disabled by default (`FAULT_INJECTION_ENABLED=false`). Even when enabled, it requires explicit API calls to toggle specific faults. It wraps the local backend only.
+## 8. Cost & Break-Even Modeling
+Commercial API cost uses exact token counts weighted by `configs/pricing.yaml` rates (`$0.15/1M` input, `$0.60/1M` output default); local cost models amortized hardware hourly cost over throughput (`Q*` break-even calculation in `evaluation/cost.py`).
 
-## 9. Cost Per Query Calculation
-API costs use actual token counts from responses. Local costs use a configurable machine-cost-per-hour model divided by queries-per-hour throughput.
+## 9. Model Artifacts Outside Git
+Large `.gguf` weights, `.env`, raw experiment dumps, and local SQLite `.db` files are excluded in `.gitignore`, with models resolved under `~/.cache/llmops-governance/models/` (`MODEL_CACHE_DIR`).
 
-## 10. Model Storage Outside Git
-GGUF files (~1-2GB) are stored at `~/.cache/llmops-governance/models/` and excluded via `.gitignore`. This prevents bloating the repository.
+## 10. Hardware Memory-Bandwidth Baseline (Apple M4)
+`configs/hardware.yaml` specifies the Apple M4 LPDDR5X peak (`120.0 GB/s`) alongside measured NumPy STREAM bandwidth (`84.678 GB/s` Copy median, `51.752 GB/s` Triad median), with selectable `bandwidth_source` (`configured_peak` vs `measured_stream`) for MBU calculations.
 
+## 11. Separated TTFT / TPOT & Context-Aware Rollback SLOs
+Streaming SSE timing separates prefill latency (`ttft_ms`) from decode latency (`tpot_ms`), logging both alongside `backend` and `n_prompt_tokens`. Because decode TPOT rises linearly with KV-cache length `L` (`(W + KV * L) / BW`), `RollbackMonitor` evaluates TPOT against configured `context_buckets` in `configs/thresholds.yaml` (`short <= 512: 150 ms`, `medium <= 2048: 200 ms`, `long > 2048: 300 ms`) when sufficient bucket samples exist, preventing false rollbacks on long-context requests while keeping flat `max_p95_latency_ms` fallback intact.
+
+## 12. Deterministic Greedy Default for Classification
+`configs/model.yaml` sets `decoding.strategy: greedy` (`temperature: 0.0`, `seed: 42`) and forwards explicit parameters to `llama.cpp`, logging `decoding_strategy` and `decoding_params` per request for reproducible intent classification across 77 canonical Banking77 labels.
+
+## 13. Backward-Compatible Schema Evolution & Provenance
+New telemetry columns (`n_prompt_tokens`, `n_output_tokens`, `ttft_ms`, `tpot_ms`, `total_ms`, `model_bytes`, `bandwidth_gbps`, `achieved_mbu`, `backend`, `decoding_strategy`, `decoding_params`) are nullable and applied idempotently via `DatabaseManager` and `scripts/migrate_request_logs.py`, preserving legacy rows with `NULL`s. Saved JSON benchmarks under `results/` record timestamp, git SHA, hardware metadata, model path, and `is_dry_run` status.

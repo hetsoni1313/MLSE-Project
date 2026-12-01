@@ -46,5 +46,5 @@ python scripts/benchmark_speculative.py --mode both --limit 50 --draft-tokens-k 
 python scripts/benchmark_speculative.py --mode both --limit 10 --dry-run
 ```
 
-## 4. Current Status & Blocker Summary
-- **Local environment status:** `llama-server`, draft/target GGUF weights, and `OPENAI_API_KEY` are currently unavailable (`docs/BLOCKERS.md`). Live Mode A & Mode B runs degrade cleanly to `status="disabled"`, while the full pipeline and theory-vs-measured math are verified via `--dry-run` (`results/speculative_dryrun_*.json`, explicitly marked `"is_dry_run": true`) and `tests/unit/test_speculative.py`.
+## 4. Runtime Prerequisites & Verification Status
+- **Local environment status:** Live Mode A/B execution requires `llama-server`, draft/target GGUF weights, and `OPENAI_API_KEY` ([`docs/limitations.md`](limitations.md)). Live runs degrade cleanly to `status="disabled"` when prerequisites are absent, while the pipeline and analytical formulas are verified via `--dry-run` (`results/speculative_dryrun_*.json`, marked `"is_dry_run": true`) and `tests/unit/test_speculative.py`.

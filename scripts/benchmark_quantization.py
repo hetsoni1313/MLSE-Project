@@ -315,7 +315,7 @@ async def run_quantization_benchmark(args: argparse.Namespace) -> int:
     if not args.dry_run and completed_count == 0:
         sys.stderr.write(
             "BLOCKED: No GGUF variants or llama-server available locally.\n"
-            "See docs/BLOCKERS.md or pass --dry-run to validate the pipeline.\n"
+            "See docs/limitations.md or pass --dry-run to validate the pipeline.\n"
         )
         return 2
 

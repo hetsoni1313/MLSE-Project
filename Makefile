@@ -8,189 +8,90 @@ PYTHON := python3
 PIP := pip
 SRC_DIR := src
 TEST_DIR := tests
-GATEWAY_MODULE := llmops_governance.api.gateway
-DASHBOARD_ENTRY := src/llmops_governance/dashboard/app.py
+GATEWAY_MODULE := gateway.main
+DASHBOARD_ENTRY := dashboard/app.py
 
-# Colors for terminal output
 BLUE := \033[36m
 GREEN := \033[32m
 YELLOW := \033[33m
 RESET := \033[0m
 
-# =============================================================================
-# Setup & Installation
-# =============================================================================
+.PHONY: setup install test test-unit test-integration lint format validate bandwidth \
+        run-gateway run-dashboard download-data prepare-data evaluate docker-build \
+        docker-up docker-down clean help
 
-.PHONY: setup
 setup: ## Create virtual environment and install all dependencies
 	@echo "$(BLUE)>>> Creating virtual environment...$(RESET)"
-	$(PYTHON) -m venv .venv
+	$(PYTHON) -m venv venv
 	@echo "$(BLUE)>>> Installing dependencies...$(RESET)"
-	.venv/bin/pip install --upgrade pip setuptools wheel
-	.venv/bin/pip install -r requirements.txt
-	.venv/bin/pip install -e ".[dev]"
-	@echo "$(BLUE)>>> Installing pre-commit hooks...$(RESET)"
-	.venv/bin/pre-commit install || true
-	@echo "$(GREEN)>>> Setup complete! Activate with: source .venv/bin/activate$(RESET)"
+	venv/bin/pip install --upgrade pip setuptools wheel
+	venv/bin/pip install -r requirements.txt
+	venv/bin/pip install -e ".[dev]"
+	@echo "$(GREEN)>>> Setup complete! Activate with: source venv/bin/activate$(RESET)"
 
-.PHONY: install
-install: ## Install package in development mode
-	@echo "$(BLUE)>>> Installing package in editable mode...$(RESET)"
+install: ## Install package cleanly in editable mode
 	$(PIP) install -e ".[dev]"
 
-# =============================================================================
-# Testing
-# =============================================================================
-
-.PHONY: test
-test: ## Run all tests with coverage
-	@echo "$(BLUE)>>> Running tests...$(RESET)"
+test: ## Run full test suite with coverage report
 	$(PYTHON) -m pytest $(TEST_DIR) \
 		--cov=$(SRC_DIR)/llmops_governance \
 		--cov-report=term-missing \
-		--cov-report=html:htmlcov \
 		-v --tb=short
 
-.PHONY: test-unit
-test-unit: ## Run unit tests only
-	@echo "$(BLUE)>>> Running unit tests...$(RESET)"
-	$(PYTHON) -m pytest $(TEST_DIR) -m unit -v --tb=short
+test-unit: ## Run unit tests
+	$(PYTHON) -m pytest $(TEST_DIR)/unit -v --tb=short
 
-.PHONY: test-integration
-test-integration: ## Run integration tests only
-	@echo "$(BLUE)>>> Running integration tests...$(RESET)"
-	$(PYTHON) -m pytest $(TEST_DIR) -m integration -v --tb=short
+test-integration: ## Run integration tests
+	$(PYTHON) -m pytest $(TEST_DIR)/integration -v --tb=short
 
-# =============================================================================
-# Code Quality
-# =============================================================================
+lint: ## Run ruff checks and mypy type checks
+	$(PYTHON) -m ruff check src gateway evaluation tests
+	$(PYTHON) -m ruff format --check src gateway evaluation tests
+	$(PYTHON) -m mypy src --ignore-missing-imports
 
-.PHONY: lint
-lint: ## Run linting checks (ruff + mypy)
-	@echo "$(BLUE)>>> Running ruff linter...$(RESET)"
-	$(PYTHON) -m ruff check $(SRC_DIR) $(TEST_DIR)
-	@echo "$(BLUE)>>> Running mypy type checker...$(RESET)"
-	$(PYTHON) -m mypy $(SRC_DIR) --ignore-missing-imports
-
-.PHONY: format
 format: ## Auto-format code with ruff
-	@echo "$(BLUE)>>> Formatting code with ruff...$(RESET)"
-	$(PYTHON) -m ruff format $(SRC_DIR) $(TEST_DIR)
-	$(PYTHON) -m ruff check --fix $(SRC_DIR) $(TEST_DIR)
-	@echo "$(GREEN)>>> Formatting complete!$(RESET)"
+	$(PYTHON) -m ruff format src gateway evaluation tests
+	$(PYTHON) -m ruff check --fix src gateway evaluation tests
 
-# =============================================================================
-# Run Services
-# =============================================================================
+validate: ## Run repository structure and test validation script
+	bash scripts/validate_project.sh
 
-.PHONY: run-gateway
-run-gateway: ## Start the API gateway server
-	@echo "$(BLUE)>>> Starting API Gateway on http://localhost:8000 ...$(RESET)"
-	$(PYTHON) -m uvicorn $(GATEWAY_MODULE):app \
-		--host 0.0.0.0 \
-		--port 8000 \
-		--reload \
-		--log-level info
+bandwidth: ## Measure host memory bandwidth (STREAM Copy/Triad)
+	$(PYTHON) scripts/measure_bandwidth.py --array-mb 128 --repeats 7 --warmup 2
 
-.PHONY: run-dashboard
-run-dashboard: ## Start the Streamlit dashboard
-	@echo "$(BLUE)>>> Starting Streamlit Dashboard on http://localhost:8501 ...$(RESET)"
-	$(PYTHON) -m streamlit run $(DASHBOARD_ENTRY) \
-		--server.port 8501 \
-		--server.address 0.0.0.0 \
-		--theme.primaryColor "#1f77b4"
+run-gateway: ## Start FastAPI gateway on http://localhost:8000
+	$(PYTHON) -m uvicorn $(GATEWAY_MODULE):app --host 0.0.0.0 --port 8000 --reload
 
-.PHONY: run-mlflow
-run-mlflow: ## Start MLflow tracking server
-	@echo "$(BLUE)>>> Starting MLflow Tracking Server on http://localhost:5000 ...$(RESET)"
-	$(PYTHON) -m mlflow server \
-		--backend-store-uri sqlite:///data/mlflow.db \
-		--default-artifact-root ./mlartifacts \
-		--host 0.0.0.0 \
-		--port 5000
+run-dashboard: ## Start Streamlit dashboard on http://localhost:8501
+	$(PYTHON) -m streamlit run $(DASHBOARD_ENTRY) --server.port 8501 --server.address 0.0.0.0
 
-# =============================================================================
-# Data Pipeline
-# =============================================================================
-
-.PHONY: download-data
 download-data: ## Download the Banking77 dataset
-	@echo "$(BLUE)>>> Downloading Banking77 dataset...$(RESET)"
-	$(PYTHON) -c "\
-		from datasets import load_dataset; \
-		import os; \
-		os.makedirs('data/raw', exist_ok=True); \
-		ds = load_dataset('PolyAI/banking77'); \
-		ds.save_to_disk('data/raw/banking77'); \
-		print('Dataset saved to data/raw/banking77')"
-	@echo "$(GREEN)>>> Download complete!$(RESET)"
+	$(PYTHON) scripts/download_data.py
 
-.PHONY: prepare-data
-prepare-data: ## Prepare and preprocess the dataset
-	@echo "$(BLUE)>>> Preparing dataset...$(RESET)"
-	$(PYTHON) -m llmops_governance.cli prepare-data \
-		--input-dir data/raw/banking77 \
-		--output-dir data/processed
-	@echo "$(GREEN)>>> Data preparation complete!$(RESET)"
+prepare-data: ## Split and prepare dataset splits
+	$(PYTHON) scripts/prepare_data.py
 
-# =============================================================================
-# Evaluation
-# =============================================================================
+evaluate: ## Run end-to-end benchmark & loadtest harness
+	$(PYTHON) scripts/run_benchmarks_and_loadtest.py
 
-.PHONY: evaluate
-evaluate: ## Run model evaluation pipeline
-	@echo "$(BLUE)>>> Running evaluation pipeline...$(RESET)"
-	$(PYTHON) -m llmops_governance.cli evaluate \
-		--config configs/evaluation.yaml \
-		--output-dir experiments/results
-	@echo "$(GREEN)>>> Evaluation complete! Results in experiments/results/$(RESET)"
-
-# =============================================================================
-# Docker
-# =============================================================================
-
-.PHONY: docker-build
 docker-build: ## Build Docker images
-	@echo "$(BLUE)>>> Building Docker images...$(RESET)"
 	docker compose build
 
-.PHONY: docker-up
-docker-up: ## Start all services with Docker Compose
-	@echo "$(BLUE)>>> Starting services with Docker Compose...$(RESET)"
+docker-up: ## Start services with Docker Compose
 	docker compose up -d
-	@echo "$(GREEN)>>> Services started! Gateway: http://localhost:8000 | Dashboard: http://localhost:8501$(RESET)"
 
-.PHONY: docker-down
-docker-down: ## Stop all Docker Compose services
-	@echo "$(BLUE)>>> Stopping Docker Compose services...$(RESET)"
+docker-down: ## Stop Docker Compose services
 	docker compose down -v
 
-# =============================================================================
-# Cleanup
-# =============================================================================
+clean: ## Remove build artifacts, caches, coverage, and temp test databases
+	rm -rf build/ dist/ *.egg-info src/*.egg-info .eggs/
+	rm -rf .pytest_cache/ .mypy_cache/ .ruff_cache/ htmlcov/ .coverage coverage.xml
+	rm -f data/test_*.db
+	find . -path ./venv -prune -o -name "__pycache__" -type d -exec rm -rf {} + 2>/dev/null || true
+	find . -path ./venv -prune -o -name "*.pyc" -delete 2>/dev/null || true
 
-.PHONY: clean
-clean: ## Remove build artifacts, caches, and temporary files
-	@echo "$(YELLOW)>>> Cleaning build artifacts...$(RESET)"
-	rm -rf build/ dist/ *.egg-info .eggs/
-	rm -rf .pytest_cache/ .mypy_cache/ .ruff_cache/
-	rm -rf htmlcov/ .coverage coverage.xml
-	find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
-	find . -type f -name "*.pyc" -delete 2>/dev/null || true
-	@echo "$(GREEN)>>> Clean complete!$(RESET)"
-
-# =============================================================================
-# Help
-# =============================================================================
-
-.PHONY: help
-help: ## Show this help message
-	@echo ""
-	@echo "$(BLUE)LLMOps Governance Platform$(RESET)"
-	@echo "$(BLUE)==========================$(RESET)"
-	@echo ""
-	@echo "Available targets:"
+help: ## Show available make targets
 	@echo ""
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
-		awk 'BEGIN {FS = ":.*?## "}; {printf "  $(GREEN)%-20s$(RESET) %s\n", $$1, $$2}'
+		awk 'BEGIN {FS = ":.*?## "}; {printf "  $(GREEN)%-18s$(RESET) %s\n", $$1, $$2}'
 	@echo ""

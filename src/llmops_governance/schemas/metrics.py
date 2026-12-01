@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -64,7 +65,7 @@ class EvaluationResult(BaseModel):
     avg_output_tokens: float = 0.0
     timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC))
     git_commit: str = ""
-    config_snapshot: dict = Field(default_factory=dict)
+    config_snapshot: dict[str, Any] = Field(default_factory=dict)
     per_class_accuracy: dict[str, float] = Field(default_factory=dict)
 
 
@@ -79,8 +80,8 @@ class CostAnalysisResult(BaseModel):
     monthly_api_cost_at_1k: float = 0.0
     monthly_local_cost_at_1k: float = 0.0
     savings_pct_at_break_even: float = 0.0
-    assumptions: dict = Field(default_factory=dict)
-    sensitivity: dict = Field(default_factory=dict)
+    assumptions: dict[str, Any] = Field(default_factory=dict)
+    sensitivity: dict[str, Any] = Field(default_factory=dict)
 
 
 class ExperimentRunRecord(BaseModel):
@@ -96,7 +97,7 @@ class ExperimentRunRecord(BaseModel):
     started_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     ended_at: datetime | None = None
     total_requests: int = 0
-    config_snapshot: dict = Field(default_factory=dict)
+    config_snapshot: dict[str, Any] = Field(default_factory=dict)
 
 
 class RollbackEventRecord(BaseModel):
