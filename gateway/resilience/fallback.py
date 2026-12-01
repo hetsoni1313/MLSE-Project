@@ -61,6 +61,7 @@ class FallbackHandler:
 
         total_ms = (time.perf_counter() - start) * 1000
         baseline_result.latency_ms = total_ms
+        baseline_result.total_ms = total_ms
         baseline_result.metadata["fallback_from"] = self._local.name
         baseline_result.metadata["fallback_reason"] = fallback_reason
 

@@ -69,6 +69,8 @@ class RollbackSettings(BaseSettings):
     min_accuracy: float = 0.85
     max_error_rate: float = 0.05
     max_p95_latency_ms: float = 5000.0
+    max_p95_ttft_ms: float | None = 3000.0
+    max_p95_tpot_ms: float | None = 150.0
     check_interval_seconds: int = 30
     local_percentage_on_rollback: int = 0
 
@@ -138,8 +140,11 @@ class Settings(BaseSettings):
         overrides: dict[str, Any] = {}
         if routing_cfg.get("routing"):
             overrides["routing"] = routing_cfg["routing"]
-        if thresholds_cfg.get("rollback"):
-            overrides["rollback"] = thresholds_cfg["rollback"]
+        rollback_section = thresholds_cfg.get("rollback") or (
+            thresholds_cfg.get("thresholds", {}).get("rollback")
+        )
+        if rollback_section:
+            overrides["rollback"] = rollback_section
         if pricing_cfg.get("pricing"):
             overrides["pricing"] = pricing_cfg["pricing"]
         if model_cfg.get("model"):

@@ -39,7 +39,8 @@ class DashboardDB:
         """Get overall gateway statistics."""
         try:
             with self.session() as s:
-                row = s.execute(text("""
+                row = s.execute(
+                    text("""
                     SELECT
                         COUNT(*) as total,
                         SUM(CASE WHEN route = 'baseline' THEN 1 ELSE 0 END) as baseline_count,
@@ -49,24 +50,25 @@ class DashboardDB:
                         SUM(CASE WHEN fallback_used = 1 THEN 1 ELSE 0 END) as fallback_count,
                         SUM(CASE WHEN error IS NOT NULL THEN 1 ELSE 0 END) as error_count
                     FROM request_logs
-                """)).fetchone()
+                """)
+                ).fetchone()
 
                 if not row or row[0] == 0:
                     return self._empty_stats()
 
                 # Accuracy (only labelled)
-                acc_row = s.execute(text("""
+                acc_row = s.execute(
+                    text("""
                     SELECT COUNT(*) as total,
                            SUM(CASE WHEN correct = 1 THEN 1 ELSE 0 END) as correct
                     FROM request_logs WHERE ground_truth_label IS NOT NULL
-                """)).fetchone()
+                """)
+                ).fetchone()
 
                 accuracy = acc_row[1] / acc_row[0] if acc_row and acc_row[0] > 0 else 0.0
 
                 # Rollback count
-                rb_count = s.execute(text(
-                    "SELECT COUNT(*) FROM rollback_events"
-                )).scalar() or 0
+                rb_count = s.execute(text("SELECT COUNT(*) FROM rollback_events")).scalar() or 0
 
                 return {
                     "total_requests": row[0],
@@ -84,9 +86,15 @@ class DashboardDB:
 
     def _empty_stats(self) -> dict[str, Any]:
         return {
-            "total_requests": 0, "baseline_requests": 0, "local_requests": 0,
-            "avg_latency_ms": 0, "total_cost": 0, "fallback_count": 0,
-            "error_count": 0, "accuracy": 0, "rollback_count": 0,
+            "total_requests": 0,
+            "baseline_requests": 0,
+            "local_requests": 0,
+            "avg_latency_ms": 0,
+            "total_cost": 0,
+            "fallback_count": 0,
+            "error_count": 0,
+            "accuracy": 0,
+            "rollback_count": 0,
         }
 
     def get_requests_df(self, limit: int = 1000) -> pd.DataFrame:
@@ -100,23 +108,32 @@ class DashboardDB:
             return pd.DataFrame()
 
     def get_latency_by_route(self) -> pd.DataFrame:
-        """Get latency percentiles by route."""
+        """Get latency, TTFT, and TPOT telemetry by route and backend."""
         try:
             return pd.read_sql(
-                "SELECT route, latency_ms FROM request_logs WHERE latency_ms > 0",
+                "SELECT route, backend, latency_ms, total_ms, ttft_ms, tpot_ms, output_tokens "
+                "FROM request_logs WHERE latency_ms > 0",
                 self._engine,
             )
         except Exception:
-            return pd.DataFrame()
+            try:
+                return pd.read_sql(
+                    "SELECT route, latency_ms FROM request_logs WHERE latency_ms > 0",
+                    self._engine,
+                )
+            except Exception:
+                return pd.DataFrame()
 
     def get_cost_by_route(self) -> dict[str, float]:
         """Get total cost by route."""
         try:
             with self.session() as s:
-                rows = s.execute(text(
-                    "SELECT route, SUM(estimated_cost) as total, COUNT(*) as cnt "
-                    "FROM request_logs GROUP BY route"
-                )).fetchall()
+                rows = s.execute(
+                    text(
+                        "SELECT route, SUM(estimated_cost) as total, COUNT(*) as cnt "
+                        "FROM request_logs GROUP BY route"
+                    )
+                ).fetchall()
                 return {r[0]: {"total_cost": r[1] or 0, "count": r[2]} for r in rows}
         except Exception:
             return {}
@@ -140,4 +157,3 @@ class DashboardDB:
             )
         except Exception:
             return pd.DataFrame()
-

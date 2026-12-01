@@ -12,13 +12,19 @@ class PredictionResult:
 
     prediction: str = ""
     latency_ms: float = 0.0
+    ttft_ms: float | None = None
+    tpot_ms: float | None = None
+    total_ms: float | None = None
     input_tokens: int = 0
     output_tokens: int = 0
     model_name: str = ""
+    backend: str = ""
     valid_output: bool = True
     error: str | None = None
     raw_response: str = ""
     tokens_per_second: float | None = None
+    decoding_strategy: str = "greedy"
+    decoding_params: dict = field(default_factory=dict)
     metadata: dict = field(default_factory=dict)
 
 

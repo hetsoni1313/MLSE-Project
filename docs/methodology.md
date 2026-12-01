@@ -12,9 +12,11 @@ Macro-averaged F1 score across all 77 classes. Gives equal weight to each class 
 Percentage of predictions that don't match any of the 77 valid Banking77 labels.
 
 ### Latency
-- **p50**: Median latency (typical user experience)
-- **p95**: 95th percentile (tail latency)
-- **Mean**: Average latency
+- **ttft_ms (Time To First Token)**: Elapsed time from request submission to the arrival of the first non-empty output token chunk (prefill + queueing cost).
+- **tpot_ms (Time Per Output Token)**: `(total_ms - ttft_ms) / max(n_output_tokens - 1, 1)`, defined only when `n_output_tokens > 1` (returns `null` for 0-token and 1-token responses).
+- **p50 / p95 / Mean**: Tracked per backend (`local`, `baseline_api`, `mock_baseline`) while preserving backward-compatible `latency_ms` (`total_ms`).
+
+> **Measurement Note (Banking77 vs Controlled Roofline):** Banking77 intent classification responses are short (typically 1–10 tokens), so per-request `tpot_ms` on production classification traffic is dominated by chunking jitter and HTTP SSE framing (and is `null` on single-token labels). Use `scripts/benchmark_roofline.py` (Task 1, fixed 128 output tokens with `ignore_eos=True`) as the controlled decode TPOT measurement.
 
 ### Cost
 - Per-query cost based on actual token usage and configured pricing
