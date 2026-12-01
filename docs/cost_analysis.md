@@ -7,8 +7,8 @@ API query cost = (input_tokens × input_price_per_token) + (output_tokens × out
 ```
 
 Default pricing (GPT-4o-mini, as of 2024-07-18):
-- Input: $0.15 per 1M tokens
-- Output: $0.60 per 1M tokens
+- Input: `$0.15` per 1M tokens
+- Output: `$0.60` per 1M tokens
 
 Token usage is taken from actual API responses when available, estimated otherwise.
 
@@ -21,9 +21,9 @@ Local cost per query = machine_cost_per_hour / queries_served_per_hour
 ### Scenarios
 | Scenario | Machine Cost/Hour | Description |
 |----------|------------------|-------------|
-| Low | $0.05 | Owned hardware (electricity + depreciation) |
-| Base | $0.25 | Small cloud CPU instance |
-| High | $1.00 | Cloud GPU instance |
+| Low | `$0.05` | Owned hardware (electricity + depreciation) |
+| Base | `$0.25` | Small cloud CPU instance |
+| High | `$1.00` | Cloud GPU instance |
 
 ## Break-Even Analysis
 
@@ -38,7 +38,7 @@ The break-even volume represents the monthly query count where local hosting bec
 ## Important Notes
 
 - Owned hardware is NOT treated as free — electricity and depreciation are included
-- Training cost is shown separately (one-time, ~$0 on free Colab)
+- Training cost is shown separately (one-time, `~$0` on free Colab)
 - All cost figures are configurable through `configs/pricing.yaml`
 - Estimates are clearly labeled; actual API usage data is preferred
 
