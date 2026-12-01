@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 class ClassifyRequest(BaseModel):
     """Intent classification request."""
 
-    message: str = Field(..., min_length=1, max_length=2000, description="Customer message")
+    message: str = Field(..., min_length=1, max_length=16384, description="Customer message")
     user_id: str | None = Field(default=None, description="User ID for sticky routing")
     request_id: str | None = Field(
         default_factory=lambda: str(uuid.uuid4()),
@@ -30,6 +30,19 @@ class ClassifyResponse(BaseModel):
     prediction: str
     route: str  # "baseline" | "local"
     latency_ms: float
+    ttft_ms: float | None = None
+    tpot_ms: float | None = None
+    total_ms: float | None = None
+    backend: str = ""
+    input_tokens: int = 0
+    output_tokens: int = 0
+    n_prompt_tokens: int | None = None
+    n_output_tokens: int | None = None
+    model_bytes: int | None = None
+    bandwidth_gbps: float | None = None
+    achieved_mbu: float | None = None
+    decoding_strategy: str = "greedy"
+    decoding_params: dict = Field(default_factory=dict)
     fallback_used: bool = False
     fallback_reason: str | None = None
     model_name: str

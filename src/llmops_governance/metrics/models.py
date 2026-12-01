@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     DateTime,
     Float,
@@ -43,7 +44,18 @@ class RequestLog(Base):
     valid_output: Mapped[bool] = mapped_column(Boolean, default=True)
     input_tokens: Mapped[int] = mapped_column(Integer, default=0)
     output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    n_prompt_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    n_output_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
     latency_ms: Mapped[float] = mapped_column(Float, default=0.0)
+    total_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+    ttft_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+    tpot_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+    model_bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    bandwidth_gbps: Mapped[float | None] = mapped_column(Float, nullable=True)
+    achieved_mbu: Mapped[float | None] = mapped_column(Float, nullable=True)
+    backend: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
+    decoding_strategy: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    decoding_params: Mapped[str | None] = mapped_column(Text, nullable=True)
     tokens_per_second: Mapped[float | None] = mapped_column(Float, nullable=True)
     estimated_cost: Mapped[float] = mapped_column(Float, default=0.0)
     fallback_used: Mapped[bool] = mapped_column(Boolean, default=False)

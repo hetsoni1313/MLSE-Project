@@ -138,6 +138,57 @@ python -m loadtest.replay --scenario shadow --requests 50
 python -m loadtest.replay --scenario canary_50 --requests 50
 ```
 
+## 📏 Measure Your Machine
+
+Decode latency in batch-size-1 autoregressive inference is governed by DRAM memory bandwidth:
+
+```text
+TPOT ≈ model_bytes / memory_bandwidth
+MBU  = model_bytes / (tpot_ms * 0.001 * peak_bandwidth_gbps * 1e9)
+```
+
+1. **Measure host memory bandwidth (NumPy STREAM Copy/Triad)** vs configured hardware peak (`configs/hardware.yaml`):
+
+```bash
+python scripts/measure_bandwidth.py --array-mb 128 --repeats 7 --warmup 2 --update-config
+```
+
+Measured on **Apple M4 (16 GB Unified Memory)** (`results/hardware_bandwidth_20261201_091535.json`):
+- Configured LPDDR5X Peak: `120.0 GB/s`
+- NumPy STREAM Copy Median: `84.678 GB/s` (max `87.734 GB/s`)
+- NumPy STREAM Triad Median: `51.752 GB/s`
+
+> Single-process NumPy CPU loops achieve ~70.6% of Apple's multi-channel theoretical LPDDR5X ceiling; `configs/hardware.yaml` makes `bandwidth_source` selectable (`configured_peak` default vs `measured_stream`).
+
+2. **Run controlled decode roofline across quantizations** (`F16`, `Q8_0`, `Q4_K_M`, forced fixed `n_predict=128`, `ignore_eos=True`):
+
+```bash
+# Requires llama-server in PATH and GGUF files in ~/.cache/llmops-governance/models/
+python scripts/benchmark_roofline.py --models F16 Q8_0 Q4_K_M --n-predict 128 --repeats 5 --warmup 2
+
+# Pipeline check without GGUFs (never treated as real hardware numbers)
+python scripts/benchmark_roofline.py --models F16 Q8_0 Q4_K_M --n-predict 16 --repeats 3 --dry-run
+```
+
+## 🧠 ML-Systems Observability
+
+This repository includes an end-to-end ML-systems observability suite grounded in memory-bandwidth-bound decode theory ($\text{TPOT} \approx \frac{\text{bytes\_read}}{\text{BW}}$, $\text{MBU} = \frac{\text{model\_bytes}}{\text{TPOT} \cdot \text{BW}}$), separating prefill from decode latency and hardware utilization from API cost:
+
+| Capability | Module / Script | Current Verification Status | Artifact / Evidence |
+|---|---|---|---|
+| **Host Bandwidth Baseline** | `scripts/measure_bandwidth.py` (`src/llmops_governance/hardware.py`) | **MEASURED** (Apple M4 16 GB) | [`results/hardware_bandwidth_20261201_091535.json`](results/hardware_bandwidth_20261201_091535.json) (`84.678 GB/s` Copy median vs `120.0 GB/s` peak) |
+| **Decode Roofline & MBU (Task 1)** | `scripts/benchmark_roofline.py` (`src/llmops_governance/roofline.py`) | **PARTIAL** (`--dry-run` verified; awaiting local GGUFs + `llama-server`) | [`results/roofline_dryrun_20261201_091959.json`](results/roofline_dryrun_20261201_091959.json), `docs/img/roofline_dryrun.png` |
+| **TTFT vs TPOT & Budget SLOs (Task 2)** | `gateway/backends/*`, `gateway/resilience/rollback.py`, `src/llmops_governance/metrics/latency_budget.py` | **PASS** (gateway SSE + rollback + dashboard tested) | `tests/unit/test_ttft_tpot.py`, `dashboard/pages/latency_throughput.py` |
+| **Speculative & Cascade Verify (Task 3)** | `scripts/benchmark_speculative.py` (`src/llmops_governance/speculative.py`) | **PARTIAL** (`--dry-run` Mode A+B verified; awaiting models/API key) | [`results/speculative_dryrun_20261201_093051.json`](results/speculative_dryrun_20261201_093051.json), [`docs/speculative.md`](docs/speculative.md) |
+| **Decoding Strategy Sweep (Task 4)** | `scripts/benchmark_decoding.py` (`src/llmops_governance/decoding.py`) | **PARTIAL** (`--dry-run` verified; config/DB logging unit-tested) | [`results/decoding_dryrun_20261201_093624.json`](results/decoding_dryrun_20261201_093624.json), `docs/img/decoding_accuracy_vs_diversity_dryrun.png` |
+| **Quantization Tradeoff & CIs (Task 5)** | `scripts/benchmark_quantization.py` (`src/llmops_governance/quantization.py`), `notebooks/quantization_tradeoff.ipynb` | **PARTIAL** (`--dry-run` & `--recompute-from` verified; awaiting GGUFs) | [`results/quantization_dryrun_20261201_094346.json`](results/quantization_dryrun_20261201_094346.json), [`results/quantization_predictions_dryrun_20261201_094346.json`](results/quantization_predictions_dryrun_20261201_094346.json) |
+| **KV-Cache Context Scaling (Task 6)** | `scripts/benchmark_context_scaling.py` (`src/llmops_governance/context_scaling.py`) | **PARTIAL** (`--dry-run` & context-aware rollback SLOs tested) | [`results/context_scaling_dryrun_20261201_095128.json`](results/context_scaling_dryrun_20261201_095128.json), `docs/img/context_scaling_dryrun.png` |
+| **Per-Request MBU & Migration (Task 7)** | `src/llmops_governance/mbu_analytics.py`, `scripts/migrate_request_logs.py` | **PASS** (gateway logging, legacy DB migration & UI filter tested) | `tests/unit/test_mbu_logging.py`, `dashboard/pages/latency_throughput.py` |
+
+> **Short-Output TPOT & MBU Filtering (`min_output_tokens_for_mbu: 16`):** Banking77 classification outputs are typically 1–10 tokens long (1-token responses have `tpot_ms = None`; 2–10 token responses are dominated by HTTP/SSE chunk scheduling noise). Both [`configs/hardware.yaml`](configs/hardware.yaml) (`min_output_tokens_for_mbu: 16`) and the Streamlit dashboard slider exclude short responses by default when computing per-request MBU distributions and `< 30%` underutilization flags; use `scripts/benchmark_roofline.py --n-predict 128 --ignore-eos` for clean steady-state decode MBU.
+
+> **Live Model Prerequisites:** All `--dry-run` files under `results/*_dryrun_*.json` validate pipeline/statistics logic only and are never reported as hardware benchmarks. See [`docs/BLOCKERS.md`](docs/BLOCKERS.md) for the exact steps to run against local GGUFs + `llama.cpp` + `OPENAI_API_KEY`.
+
 ## 🔧 Configuration
 
 ### Routing (`configs/routing.yaml`)

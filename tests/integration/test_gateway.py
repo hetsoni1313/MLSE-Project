@@ -48,6 +48,10 @@ class TestClassifyEndpoint:
         assert "prediction" in data
         assert "route" in data
         assert "latency_ms" in data
+        assert "ttft_ms" in data
+        assert "tpot_ms" in data
+        assert "total_ms" in data
+        assert data["backend"] == "mock_baseline"
 
     def test_classify_with_ground_truth(self, client):
         response = client.post(
@@ -90,3 +94,6 @@ class TestMetricsEndpoint:
         assert response.status_code == 200
         data = response.json()
         assert "total_requests" in data
+        assert "p50_ttft_ms" in data
+        assert "p95_tpot_ms" in data
+        assert "by_backend" in data

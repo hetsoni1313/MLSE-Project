@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from pydantic import Field, field_validator
+from pydantic import BaseModel, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -30,6 +30,8 @@ def _load_yaml(filename: str) -> dict[str, Any]:
 class DatabaseSettings(BaseSettings):
     """Database configuration."""
 
+    model_config = SettingsConfigDict(extra="ignore")
+
     url: str = Field(
         default="sqlite+aiosqlite:///./data/llmops.db",
         alias="DATABASE_URL",
@@ -41,6 +43,8 @@ class DatabaseSettings(BaseSettings):
 
 class RoutingSettings(BaseSettings):
     """Routing engine configuration."""
+
+    model_config = SettingsConfigDict(extra="ignore")
 
     mode: str = Field(default="baseline", description="baseline|weighted|shadow|canary")
     baseline_percentage: int = Field(default=100, ge=0, le=100)
@@ -60,8 +64,27 @@ class RoutingSettings(BaseSettings):
         return v
 
 
+class ContextBucketThreshold(BaseModel):
+    """Context-length bucket threshold for TPOT decode SLOs."""
+
+    model_config = SettingsConfigDict(extra="ignore")
+
+    max_tokens: int | None = Field(default=None, ge=1)
+    max_p95_tpot_ms: float = Field(default=150.0, gt=0.0)
+
+
+def _default_context_buckets() -> dict[str, ContextBucketThreshold]:
+    return {
+        "short": ContextBucketThreshold(max_tokens=512, max_p95_tpot_ms=150.0),
+        "medium": ContextBucketThreshold(max_tokens=2048, max_p95_tpot_ms=200.0),
+        "long": ContextBucketThreshold(max_tokens=None, max_p95_tpot_ms=300.0),
+    }
+
+
 class RollbackSettings(BaseSettings):
     """Automatic rollback thresholds."""
+
+    model_config = SettingsConfigDict(extra="ignore")
 
     enabled: bool = True
     evaluation_window: int = 100
@@ -69,12 +92,69 @@ class RollbackSettings(BaseSettings):
     min_accuracy: float = 0.85
     max_error_rate: float = 0.05
     max_p95_latency_ms: float = 5000.0
+    max_p95_ttft_ms: float | None = 3000.0
+    max_p95_tpot_ms: float | None = 150.0
     check_interval_seconds: int = 30
     local_percentage_on_rollback: int = 0
+    context_buckets: dict[str, ContextBucketThreshold] = Field(
+        default_factory=_default_context_buckets
+    )
+
+
+class SpeculativeSettings(BaseModel):
+    """Speculative decoding (Mode A) & cascade-verify (Mode B) settings."""
+
+    model_config = SettingsConfigDict(extra="ignore")
+
+    enabled: bool = False
+    draft_tokens_k: int = Field(default=4, ge=1, le=32)
+    verifier: str = Field(default="local", pattern=r"^(local|api)$")
+    draft_model: str = "qwen2.5-0.5b-instruct-q4_k_m.gguf"
+    confidence_threshold: float = Field(default=0.85, ge=0.0, le=1.0)
+
+
+class DecodingSettings(BaseModel):
+    """Decoding strategy configuration for reproducible inference."""
+
+    model_config = SettingsConfigDict(extra="ignore")
+
+    strategy: str = Field(default="greedy", pattern=r"^(greedy|top_k|top_p)$")
+    temperature: float = Field(default=0.0, ge=0.0, le=2.0)
+    top_k: int = Field(default=40, ge=0)
+    top_p: float = Field(default=0.95, ge=0.0, le=1.0)
+    seed: int = 42
+
+    def to_llama_params(
+        self,
+        *,
+        max_tokens: int = 30,
+        stop: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Build explicit llama.cpp decoding params preserving greedy defaults."""
+        if self.strategy == "greedy":
+            temp, k, p = 0.0, 1, 1.0
+        elif self.strategy == "top_k":
+            temp, k, p = float(self.temperature), int(self.top_k), 1.0
+        else:
+            temp, k, p = float(self.temperature), 0, float(self.top_p)
+
+        params: dict[str, Any] = {
+            "strategy": self.strategy,
+            "temperature": temp,
+            "top_k": k,
+            "top_p": p,
+            "seed": int(self.seed),
+            "max_tokens": int(max_tokens),
+        }
+        if stop:
+            params["stop"] = list(stop)
+        return params
 
 
 class ModelSettings(BaseSettings):
     """Model serving configuration."""
+
+    model_config = SettingsConfigDict(extra="ignore")
 
     llama_server_url: str = Field(default="http://localhost:8081")
     local_model_timeout_ms: int = 10000
@@ -82,10 +162,14 @@ class ModelSettings(BaseSettings):
     context_size: int = 2048
     n_threads: int = 4
     model_cache_dir: str = Field(default=os.path.expanduser("~/.cache/llmops-governance/models"))
+    speculative: SpeculativeSettings = Field(default_factory=SpeculativeSettings)
+    decoding: DecodingSettings = Field(default_factory=DecodingSettings)
 
 
 class PricingConfig(BaseSettings):
     """API pricing configuration."""
+
+    model_config = SettingsConfigDict(extra="ignore")
 
     provider: str = "openai"
     model: str = "gpt-4o-mini"
@@ -98,6 +182,8 @@ class PricingConfig(BaseSettings):
 
 class GatewaySettings(BaseSettings):
     """Gateway server configuration."""
+
+    model_config = SettingsConfigDict(extra="ignore")
 
     host: str = "0.0.0.0"
     port: int = 8000
@@ -138,12 +224,21 @@ class Settings(BaseSettings):
         overrides: dict[str, Any] = {}
         if routing_cfg.get("routing"):
             overrides["routing"] = routing_cfg["routing"]
-        if thresholds_cfg.get("rollback"):
-            overrides["rollback"] = thresholds_cfg["rollback"]
+        if thresholds_cfg.get("rollback") or thresholds_cfg.get("thresholds", {}).get("rollback"):
+            rollback_section = thresholds_cfg.get("rollback") or (
+                thresholds_cfg.get("thresholds", {}).get("rollback")
+            )
+            overrides["rollback"] = rollback_section
         if pricing_cfg.get("pricing"):
-            overrides["pricing"] = pricing_cfg["pricing"]
+            pricing_section = dict(pricing_cfg["pricing"])
+            overrides["pricing"] = pricing_section
         if model_cfg.get("model"):
-            overrides["model"] = model_cfg["model"]
+            model_section = dict(model_cfg["model"])
+            if "speculative" in model_cfg and "speculative" not in model_section:
+                model_section["speculative"] = model_cfg["speculative"]
+            if "decoding" in model_cfg and "decoding" not in model_section:
+                model_section["decoding"] = model_cfg["decoding"]
+            overrides["model"] = model_section
 
         return cls(**overrides)
 

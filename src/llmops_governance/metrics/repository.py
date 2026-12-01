@@ -122,6 +122,40 @@ class RequestLogRepository:
             "count": n,
         }
 
+    async def get_ttft_tpot_stats(
+        self,
+        backend: str | None = None,
+        route: str | None = None,
+        limit: int = 1000,
+    ) -> dict[str, Any]:
+        """Compute separate p50/p95 TTFT and TPOT stats from request logs."""
+        query = select(RequestLog.ttft_ms, RequestLog.tpot_ms, RequestLog.latency_ms)
+        if backend:
+            query = query.where(RequestLog.backend == backend)
+        if route:
+            query = query.where(RequestLog.route == route)
+        query = query.order_by(desc(RequestLog.timestamp)).limit(limit)
+
+        rows = (await self._session.execute(query)).all()
+        ttfts = sorted(float(r[0]) for r in rows if r[0] is not None)
+        tpots = sorted(float(r[1]) for r in rows if r[1] is not None)
+        totals = sorted(float(r[2]) for r in rows if r[2] is not None)
+
+        def _pct(vals: list[float], pct: float) -> float | None:
+            if not vals:
+                return None
+            return vals[min(int(len(vals) * pct), len(vals) - 1)]
+
+        return {
+            "count": len(rows),
+            "p50_ttft_ms": _pct(ttfts, 0.50),
+            "p95_ttft_ms": _pct(ttfts, 0.95),
+            "p50_tpot_ms": _pct(tpots, 0.50),
+            "p95_tpot_ms": _pct(tpots, 0.95),
+            "p50_total_ms": _pct(totals, 0.50),
+            "p95_total_ms": _pct(totals, 0.95),
+        }
+
     async def get_cost_stats(
         self, route: str | None = None, _limit: int = 1000
     ) -> dict[str, float]:

@@ -26,21 +26,27 @@ class MetricsSummary:
     p50_latency_ms: float = 0.0
     p95_latency_ms: float = 0.0
     p99_latency_ms: float = 0.0
+    p50_ttft_ms: float | None = None
+    p95_ttft_ms: float | None = None
+    p50_tpot_ms: float | None = None
+    p95_tpot_ms: float | None = None
+    by_backend: dict[str, dict[str, float | int | None]] = field(default_factory=dict)
     requests_per_second: float = 0.0
     route_distribution: dict[str, int] = field(default_factory=dict)
 
 
 class MetricsCollector:
-    """Thread-safe in-memory metrics collector for the gateway.
-
-    Collects per-request measurements and provides summary statistics.
-    Designed for fast, lock-minimal operation on the hot path.
-    """
+    """Thread-safe in-memory metrics collector for the gateway."""
 
     def __init__(self, window_size: int = 10000) -> None:
         self._window_size = window_size
         self._lock = threading.Lock()
         self._latencies: list[float] = []
+        self._ttfts: list[float] = []
+        self._tpots: list[float] = []
+        self._backend_ttfts: dict[str, list[float]] = defaultdict(list)
+        self._backend_tpots: dict[str, list[float]] = defaultdict(list)
+        self._backend_totals: dict[str, list[float]] = defaultdict(list)
         self._route_counts: dict[str, int] = defaultdict(int)
         self._total: int = 0
         self._errors: int = 0
@@ -56,8 +62,13 @@ class MetricsCollector:
         error: bool = False,
         fallback: bool = False,
         correct: bool | None = None,
+        *,
+        ttft_ms: float | None = None,
+        tpot_ms: float | None = None,
+        backend: str | None = None,
     ) -> None:
-        """Record a single request's metrics."""
+        """Record a single request's latency, TTFT, TPOT, and outcome."""
+        backend_key = backend or route
         with self._lock:
             self._total += 1
             self._route_counts[route] += 1
@@ -74,13 +85,56 @@ class MetricsCollector:
             if len(self._latencies) > self._window_size:
                 self._latencies = self._latencies[-self._window_size :]
 
+            self._backend_totals[backend_key].append(latency_ms)
+            if len(self._backend_totals[backend_key]) > self._window_size:
+                self._backend_totals[backend_key] = self._backend_totals[backend_key][
+                    -self._window_size :
+                ]
+
+            if ttft_ms is not None:
+                self._ttfts.append(ttft_ms)
+                if len(self._ttfts) > self._window_size:
+                    self._ttfts = self._ttfts[-self._window_size :]
+                self._backend_ttfts[backend_key].append(ttft_ms)
+                if len(self._backend_ttfts[backend_key]) > self._window_size:
+                    self._backend_ttfts[backend_key] = self._backend_ttfts[backend_key][
+                        -self._window_size :
+                    ]
+
+            if tpot_ms is not None:
+                self._tpots.append(tpot_ms)
+                if len(self._tpots) > self._window_size:
+                    self._tpots = self._tpots[-self._window_size :]
+                self._backend_tpots[backend_key].append(tpot_ms)
+                if len(self._backend_tpots[backend_key]) > self._window_size:
+                    self._backend_tpots[backend_key] = self._backend_tpots[backend_key][
+                        -self._window_size :
+                    ]
+
     def get_summary(self) -> MetricsSummary:
-        """Return a snapshot of current metrics."""
+        """Return a snapshot of current metrics including per-backend TTFT/TPOT."""
         with self._lock:
             elapsed = max(time.monotonic() - self._start_time, 0.001)
             latencies = self._latencies.copy()
             accuracy = self._correct / self._labelled if self._labelled > 0 else 0.0
             sorted_lats = sorted(latencies) if latencies else [0.0]
+            sorted_ttfts = sorted(self._ttfts)
+            sorted_tpots = sorted(self._tpots)
+
+            by_backend: dict[str, dict[str, float | int | None]] = {}
+            for b_key, b_totals in self._backend_totals.items():
+                b_ttft = sorted(self._backend_ttfts.get(b_key, []))
+                b_tpot = sorted(self._backend_tpots.get(b_key, []))
+                b_tot = sorted(b_totals)
+                by_backend[b_key] = {
+                    "count": len(b_tot),
+                    "p50_total_ms": _percentile(b_tot, 0.50) if b_tot else None,
+                    "p95_total_ms": _percentile(b_tot, 0.95) if b_tot else None,
+                    "p50_ttft_ms": _percentile(b_ttft, 0.50) if b_ttft else None,
+                    "p95_ttft_ms": _percentile(b_ttft, 0.95) if b_ttft else None,
+                    "p50_tpot_ms": _percentile(b_tpot, 0.50) if b_tpot else None,
+                    "p95_tpot_ms": _percentile(b_tpot, 0.95) if b_tpot else None,
+                }
 
             return MetricsSummary(
                 total_requests=self._total,
@@ -96,6 +150,11 @@ class MetricsCollector:
                 p50_latency_ms=_percentile(sorted_lats, 0.50),
                 p95_latency_ms=_percentile(sorted_lats, 0.95),
                 p99_latency_ms=_percentile(sorted_lats, 0.99),
+                p50_ttft_ms=_percentile(sorted_ttfts, 0.50) if sorted_ttfts else None,
+                p95_ttft_ms=_percentile(sorted_ttfts, 0.95) if sorted_ttfts else None,
+                p50_tpot_ms=_percentile(sorted_tpots, 0.50) if sorted_tpots else None,
+                p95_tpot_ms=_percentile(sorted_tpots, 0.95) if sorted_tpots else None,
+                by_backend=by_backend,
                 requests_per_second=self._total / elapsed,
                 route_distribution=dict(self._route_counts),
             )
@@ -104,6 +163,11 @@ class MetricsCollector:
         """Reset all counters."""
         with self._lock:
             self._latencies.clear()
+            self._ttfts.clear()
+            self._tpots.clear()
+            self._backend_ttfts.clear()
+            self._backend_tpots.clear()
+            self._backend_totals.clear()
             self._route_counts.clear()
             self._total = 0
             self._errors = 0

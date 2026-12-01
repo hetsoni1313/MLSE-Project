@@ -1,0 +1,160 @@
+{
+  "benchmark": "quantization_tradeoff",
+  "timestamp": "2026-12-01T09:43:46.144934+00:00",
+  "git_sha": "b1cd39c",
+  "model_file": [
+    "/Users/hetkatrodiya/.cache/llmops-governance/models/qwen2.5-1.5b-instruct-f16.gguf",
+    "/Users/hetkatrodiya/.cache/llmops-governance/models/qwen2.5-1.5b-instruct-q8_0.gguf",
+    "/Users/hetkatrodiya/.cache/llmops-governance/models/qwen2.5-1.5b-instruct-q4_k_m.gguf"
+  ],
+  "is_dry_run": true,
+  "hardware": {
+    "cpu": "Apple M4",
+    "cpu_cores_logical": 10,
+    "gpu": "Apple M4 Integrated Metal GPU (Unified Memory)",
+    "ram_bytes": 17179869184,
+    "ram_gb": 16.0,
+    "os": "Darwin 27.0.0",
+    "arch": "arm64",
+    "python_version": "3.13.5",
+    "profile": "apple_m4_16gb",
+    "llama_cpp_version": "not_installed",
+    "threads": 4,
+    "n_gpu_layers": 0,
+    "bandwidth_source": "configured_peak",
+    "configured_peak_bandwidth_gbps": 120.0,
+    "measured_stream_bandwidth_gbps": 84.678,
+    "effective_bandwidth_gbps": 120.0
+  },
+  "sample_count": 30,
+  "decoding": "greedy",
+  "seed": 42,
+  "baseline": "F16",
+  "headline": "Q4_K_M (vs F16): 3.13x smaller, 2.95x faster, accuracy delta -6.67 pp (95% CI [-16.67, +0.00] pp, McNemar p=0.5000)",
+  "markdown_table": "| Variant | Size (GB) | Accuracy | 95% CI (Wilson) | Macro-F1 | Invalid | TPOT (ms) | MBU | Tok/s | Acc/GB | Acc/ms |\n|---|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|\n| F16 | 3.090 | 100.00% | [88.6%, 100.0%] | 1.0000 | 0.0% | 36.12 | 71.3% | 48.3 | 0.324 | 0.0277 |\n| Q8_0 | 1.650 | 90.00% | [74.4%, 96.5%] | 0.5946 | 0.0% | 19.92 | 69.0% | 79.3 | 0.545 | 0.0452 |\n| Q4_K_M | 0.986 | 93.33% | [78.7%, 98.2%] | 0.7944 | 0.0% | 12.24 | 67.1% | 114.8 | 0.947 | 0.0762 |",
+  "raw_predictions_path": "results/quantization_predictions_dryrun_20261201_094346.json",
+  "variants": [
+    {
+      "variant": "F16",
+      "status": "completed",
+      "model_path": "/Users/hetkatrodiya/.cache/llmops-governance/models/qwen2.5-1.5b-instruct-f16.gguf",
+      "model_bytes": 3090000000,
+      "model_gb": 3.09,
+      "n_samples": 30,
+      "correct_count": 30,
+      "accuracy": 1.0,
+      "wilson_ci_95": [
+        0.8865,
+        1.0
+      ],
+      "bootstrap_ci_95": [
+        1.0,
+        1.0
+      ],
+      "macro_f1": 1.0,
+      "invalid_rate": 0.0,
+      "median_tpot_ms": 36.125,
+      "mean_latency_ms": 41.41,
+      "tokens_per_second": 48.3,
+      "mbu": 0.7128,
+      "accuracy_per_gb": 0.3236,
+      "accuracy_per_ms": 0.0277
+    },
+    {
+      "variant": "Q8_0",
+      "status": "completed",
+      "model_path": "/Users/hetkatrodiya/.cache/llmops-governance/models/qwen2.5-1.5b-instruct-q8_0.gguf",
+      "model_bytes": 1650000000,
+      "model_gb": 1.65,
+      "n_samples": 30,
+      "correct_count": 27,
+      "accuracy": 0.9,
+      "wilson_ci_95": [
+        0.7438,
+        0.9654
+      ],
+      "bootstrap_ci_95": [
+        0.7667,
+        1.0
+      ],
+      "macro_f1": 0.5946,
+      "invalid_rate": 0.0,
+      "median_tpot_ms": 19.923,
+      "mean_latency_ms": 25.23,
+      "tokens_per_second": 79.28,
+      "mbu": 0.6902,
+      "accuracy_per_gb": 0.5455,
+      "accuracy_per_ms": 0.0452
+    },
+    {
+      "variant": "Q4_K_M",
+      "status": "completed",
+      "model_path": "/Users/hetkatrodiya/.cache/llmops-governance/models/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "model_bytes": 986000000,
+      "model_gb": 0.986,
+      "n_samples": 30,
+      "correct_count": 28,
+      "accuracy": 0.9333,
+      "wilson_ci_95": [
+        0.7868,
+        0.9815
+      ],
+      "bootstrap_ci_95": [
+        0.8333,
+        1.0
+      ],
+      "macro_f1": 0.7944,
+      "invalid_rate": 0.0,
+      "median_tpot_ms": 12.245,
+      "mean_latency_ms": 17.44,
+      "tokens_per_second": 114.75,
+      "mbu": 0.671,
+      "accuracy_per_gb": 0.9466,
+      "accuracy_per_ms": 0.0762
+    }
+  ],
+  "pairwise_mcnemar": {
+    "F16_vs_Q8_0": {
+      "n01_a_wrong_b_right": 0,
+      "n10_a_right_b_wrong": 3,
+      "discordant_pairs": 3,
+      "method": "exact_binomial",
+      "statistic": 0.0,
+      "p_value": 0.25,
+      "significant_at_0_05": false,
+      "accuracy_delta": -0.1,
+      "delta_ci_95": [
+        -0.2333,
+        0.0
+      ]
+    },
+    "F16_vs_Q4_K_M": {
+      "n01_a_wrong_b_right": 0,
+      "n10_a_right_b_wrong": 2,
+      "discordant_pairs": 2,
+      "method": "exact_binomial",
+      "statistic": 0.0,
+      "p_value": 0.5,
+      "significant_at_0_05": false,
+      "accuracy_delta": -0.0667,
+      "delta_ci_95": [
+        -0.1667,
+        0.0
+      ]
+    },
+    "Q8_0_vs_Q4_K_M": {
+      "n01_a_wrong_b_right": 3,
+      "n10_a_right_b_wrong": 2,
+      "discordant_pairs": 5,
+      "method": "exact_binomial",
+      "statistic": 2.0,
+      "p_value": 1.0,
+      "significant_at_0_05": false,
+      "accuracy_delta": 0.0333,
+      "delta_ci_95": [
+        -0.1,
+        0.1667
+      ]
+    }
+  }
+}
