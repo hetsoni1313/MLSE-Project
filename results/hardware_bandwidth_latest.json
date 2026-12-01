@@ -1,0 +1,43 @@
+{
+  "benchmark": "hardware_stream_bandwidth",
+  "timestamp": "2026-12-01T09:15:35.963837+00:00",
+  "git_sha": "41e2ef6",
+  "model_file": null,
+  "is_dry_run": false,
+  "hardware": {
+    "cpu": "Apple M4",
+    "cpu_cores_logical": 10,
+    "gpu": "Apple M4 Integrated Metal GPU (Unified Memory)",
+    "ram_bytes": 17179869184,
+    "ram_gb": 16.0,
+    "os": "Darwin 27.0.0",
+    "arch": "arm64",
+    "python_version": "3.13.5",
+    "profile": "apple_m4_16gb",
+    "llama_cpp_version": "not_installed",
+    "threads": 4,
+    "n_gpu_layers": 0,
+    "bandwidth_source": "configured_peak",
+    "configured_peak_bandwidth_gbps": 120.0,
+    "measured_stream_bandwidth_gbps": 84.678,
+    "effective_bandwidth_gbps": 120.0
+  },
+  "array_size_mb": 128,
+  "repeats": 7,
+  "warmup": 2,
+  "copy_bandwidth_gbps": 84.678,
+  "copy_max_gbps": 87.734,
+  "copy_samples_gbps": [
+    87.734,
+    83.285,
+    72.644,
+    87.397,
+    84.678,
+    81.359,
+    87.675
+  ],
+  "triad_bandwidth_gbps": 51.752,
+  "triad_max_gbps": 52.224,
+  "best_bandwidth_gbps": 87.734,
+  "notes": "NumPy single-process STREAM Copy (2x array bytes) / Triad (3x array bytes). Typically lower than multi-channel Metal/GPU theoretical peak (120 GB/s on M4)."
+}

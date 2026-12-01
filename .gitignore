@@ -112,6 +112,12 @@ artifacts/*
 !artifacts/.gitkeep
 evaluation/reports/*.json
 loadtest/results/
+results/raw/
+results/**/*.jsonl
+results/**/*_raw*.json
+results/**/*_full*.json
+results/**/*.csv
+results/**/*.parquet
 *.db
 
 # -----------------------------------------------------------------------------

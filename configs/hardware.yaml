@@ -1,0 +1,15 @@
+# Hardware & Memory Bandwidth Configuration
+# Used for Memory Bandwidth Utilization (MBU) and roofline calculations.
+#
+# `bandwidth_source` selects the denominator for MBU:
+#   - "configured_peak": theoretical DRAM peak (120.0 GB/s on Apple M4)
+#   - "measured_stream": empirical STREAM copy bandwidth (measure_bandwidth.py)
+
+hardware:
+  profile: apple_m4_16gb
+  peak_bandwidth_gbps: 120.0
+  measured_stream_bandwidth_gbps: 84.678
+  bandwidth_source: configured_peak
+  min_output_tokens_for_mbu: 16
+  default_threads: 4
+  default_n_gpu_layers: 0
