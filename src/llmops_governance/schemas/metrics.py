@@ -23,6 +23,10 @@ class RequestLogRecord(BaseModel):
     input_tokens: int = 0
     output_tokens: int = 0
     latency_ms: float = 0.0
+    total_ms: float | None = None
+    ttft_ms: float | None = None
+    tpot_ms: float | None = None
+    backend: str | None = None
     tokens_per_second: float | None = None
     estimated_cost: float = 0.0
     fallback_used: bool = False

@@ -110,8 +110,10 @@ class FaultInjectionBackend(ModelBackend):
             return PredictionResult(
                 error="[FAULT INJECTION] Server unavailable",
                 model_name=self._wrapped.name,
+                backend="local",
                 valid_output=False,
                 latency_ms=1.0,
+                total_ms=1.0,
             )
 
         # 2. Timeout — delay beyond configured timeout
@@ -121,8 +123,10 @@ class FaultInjectionBackend(ModelBackend):
             return PredictionResult(
                 error="[FAULT INJECTION] Request timed out",
                 model_name=self._wrapped.name,
+                backend="local",
                 valid_output=False,
                 latency_ms=float(cfg.timeout_delay_ms),
+                total_ms=float(cfg.timeout_delay_ms),
             )
 
         # 3. Error rate — random subset of requests fail
@@ -131,8 +135,10 @@ class FaultInjectionBackend(ModelBackend):
             return PredictionResult(
                 error="[FAULT INJECTION] Random error",
                 model_name=self._wrapped.name,
+                backend="local",
                 valid_output=False,
                 latency_ms=10.0,
+                total_ms=10.0,
             )
 
         # 4. High latency — add extra delay then call real backend
@@ -153,7 +159,9 @@ class FaultInjectionBackend(ModelBackend):
             result = PredictionResult(
                 prediction="activate_my_card",
                 latency_ms=result.latency_ms,
+                total_ms=result.total_ms or result.latency_ms,
                 model_name=self._wrapped.name,
+                backend="local",
                 valid_output=True,
                 error=None,
                 metadata={"synthetic_dev_mode": True},

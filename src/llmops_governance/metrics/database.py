@@ -1,4 +1,4 @@
-"""Async database manager supporting PostgreSQL and SQLite."""
+"""Async database manager supporting PostgreSQL and SQLite with schema migrations."""
 
 from __future__ import annotations
 
@@ -6,7 +6,9 @@ import os
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
+from sqlalchemy import inspect, text
 from sqlalchemy.ext.asyncio import (
+    AsyncConnection,
     AsyncEngine,
     AsyncSession,
     async_sessionmaker,
@@ -16,6 +18,35 @@ from sqlalchemy.ext.asyncio import (
 from llmops_governance.logging.setup import get_logger
 
 logger = get_logger(__name__)
+
+# Columns added over time to `request_logs` mapped to SQL column definitions.
+_REQUEST_LOG_MIGRATION_COLUMNS: dict[str, str] = {
+    "total_ms": "FLOAT",
+    "ttft_ms": "FLOAT",
+    "tpot_ms": "FLOAT",
+    "backend": "VARCHAR(32)",
+}
+
+
+def _apply_request_log_migrations_sync(sync_conn: object) -> list[str]:
+    """Add missing columns to `request_logs` on pre-existing databases."""
+    inspector = inspect(sync_conn)  # type: ignore[arg-type]
+    if "request_logs" not in inspector.get_table_names():
+        return []
+    existing = {col["name"] for col in inspector.get_columns("request_logs")}
+    added: list[str] = []
+    for col_name, col_sql_type in _REQUEST_LOG_MIGRATION_COLUMNS.items():
+        if col_name not in existing:
+            sync_conn.execute(  # type: ignore[attr-defined]
+                text(f"ALTER TABLE request_logs ADD COLUMN {col_name} {col_sql_type}")
+            )
+            added.append(col_name)
+    return added
+
+
+async def ensure_request_logs_schema(conn: AsyncConnection) -> list[str]:
+    """Run idempotent schema migration on `request_logs`."""
+    return await conn.run_sync(_apply_request_log_migrations_sync)
 
 
 class DatabaseManager:
@@ -31,15 +62,13 @@ class DatabaseManager:
         return "sqlite" in self._url
 
     async def initialize(self) -> None:
-        """Create engine and session factory."""
+        """Create engine, session factory, tables, and apply idempotent column migrations."""
         connect_args = {}
         pool_kwargs = {}
 
         if self.is_sqlite:
             connect_args = {"check_same_thread": False}
-            # SQLite doesn't support pool_size
             pool_kwargs = {"pool_pre_ping": True}
-            # Ensure directory exists
             db_path = self._url.split("///")[-1] if "///" in self._url else ""
             if db_path and db_path != ":memory:":
                 os.makedirs(os.path.dirname(db_path) or ".", exist_ok=True)
@@ -62,11 +91,13 @@ class DatabaseManager:
             expire_on_commit=False,
         )
 
-        # Create all tables
         from llmops_governance.metrics.models import Base
 
         async with self._engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
+            added = await ensure_request_logs_schema(conn)
+            if added:
+                logger.info("database_columns_migrated", table="request_logs", added=added)
 
         logger.info("database_initialized", url=self._url.split("@")[-1])
 
@@ -96,7 +127,6 @@ class DatabaseManager:
         return self._engine
 
 
-# Module-level singleton
 _db_manager: DatabaseManager | None = None
 
 

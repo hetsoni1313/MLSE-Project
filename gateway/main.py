@@ -114,6 +114,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         min_accuracy=settings.rollback.min_accuracy,
         max_error_rate=settings.rollback.max_error_rate,
         max_p95_latency_ms=settings.rollback.max_p95_latency_ms,
+        max_p95_ttft_ms=settings.rollback.max_p95_ttft_ms,
+        max_p95_tpot_ms=settings.rollback.max_p95_tpot_ms,
         check_interval_seconds=settings.rollback.check_interval_seconds,
     )
     if settings.rollback.enabled:

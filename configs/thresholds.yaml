@@ -4,6 +4,8 @@ thresholds:
     min_accuracy: 0.75
     max_error_rate: 0.05
     max_p95_latency_ms: 5000
+    max_p95_ttft_ms: 3000
+    max_p95_tpot_ms: 150
     evaluation_window: 300  # seconds
     min_labelled_samples: 50
 

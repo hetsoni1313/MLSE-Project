@@ -30,6 +30,12 @@ class ClassifyResponse(BaseModel):
     prediction: str
     route: str  # "baseline" | "local"
     latency_ms: float
+    ttft_ms: float | None = None
+    tpot_ms: float | None = None
+    total_ms: float | None = None
+    backend: str = ""
+    input_tokens: int = 0
+    output_tokens: int = 0
     fallback_used: bool = False
     fallback_reason: str | None = None
     model_name: str
