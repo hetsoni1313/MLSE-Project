@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from pydantic import Field, field_validator
+from pydantic import BaseModel, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -30,6 +30,8 @@ def _load_yaml(filename: str) -> dict[str, Any]:
 class DatabaseSettings(BaseSettings):
     """Database configuration."""
 
+    model_config = SettingsConfigDict(extra="ignore")
+
     url: str = Field(
         default="sqlite+aiosqlite:///./data/llmops.db",
         alias="DATABASE_URL",
@@ -41,6 +43,8 @@ class DatabaseSettings(BaseSettings):
 
 class RoutingSettings(BaseSettings):
     """Routing engine configuration."""
+
+    model_config = SettingsConfigDict(extra="ignore")
 
     mode: str = Field(default="baseline", description="baseline|weighted|shadow|canary")
     baseline_percentage: int = Field(default=100, ge=0, le=100)
@@ -63,6 +67,8 @@ class RoutingSettings(BaseSettings):
 class RollbackSettings(BaseSettings):
     """Automatic rollback thresholds."""
 
+    model_config = SettingsConfigDict(extra="ignore")
+
     enabled: bool = True
     evaluation_window: int = 100
     min_labelled_samples: int = 30
@@ -75,8 +81,22 @@ class RollbackSettings(BaseSettings):
     local_percentage_on_rollback: int = 0
 
 
+class SpeculativeSettings(BaseModel):
+    """Speculative decoding (Mode A) & cascade-verify (Mode B) settings."""
+
+    model_config = SettingsConfigDict(extra="ignore")
+
+    enabled: bool = False
+    draft_tokens_k: int = Field(default=4, ge=1, le=32)
+    verifier: str = Field(default="local", pattern=r"^(local|api)$")
+    draft_model: str = "qwen2.5-0.5b-instruct-q4_k_m.gguf"
+    confidence_threshold: float = Field(default=0.85, ge=0.0, le=1.0)
+
+
 class ModelSettings(BaseSettings):
     """Model serving configuration."""
+
+    model_config = SettingsConfigDict(extra="ignore")
 
     llama_server_url: str = Field(default="http://localhost:8081")
     local_model_timeout_ms: int = 10000
@@ -84,10 +104,13 @@ class ModelSettings(BaseSettings):
     context_size: int = 2048
     n_threads: int = 4
     model_cache_dir: str = Field(default=os.path.expanduser("~/.cache/llmops-governance/models"))
+    speculative: SpeculativeSettings = Field(default_factory=SpeculativeSettings)
 
 
 class PricingConfig(BaseSettings):
     """API pricing configuration."""
+
+    model_config = SettingsConfigDict(extra="ignore")
 
     provider: str = "openai"
     model: str = "gpt-4o-mini"
@@ -100,6 +123,8 @@ class PricingConfig(BaseSettings):
 
 class GatewaySettings(BaseSettings):
     """Gateway server configuration."""
+
+    model_config = SettingsConfigDict(extra="ignore")
 
     host: str = "0.0.0.0"
     port: int = 8000
@@ -140,15 +165,19 @@ class Settings(BaseSettings):
         overrides: dict[str, Any] = {}
         if routing_cfg.get("routing"):
             overrides["routing"] = routing_cfg["routing"]
-        rollback_section = thresholds_cfg.get("rollback") or (
-            thresholds_cfg.get("thresholds", {}).get("rollback")
-        )
-        if rollback_section:
+        if thresholds_cfg.get("rollback") or thresholds_cfg.get("thresholds", {}).get("rollback"):
+            rollback_section = thresholds_cfg.get("rollback") or (
+                thresholds_cfg.get("thresholds", {}).get("rollback")
+            )
             overrides["rollback"] = rollback_section
         if pricing_cfg.get("pricing"):
-            overrides["pricing"] = pricing_cfg["pricing"]
+            pricing_section = dict(pricing_cfg["pricing"])
+            overrides["pricing"] = pricing_section
         if model_cfg.get("model"):
-            overrides["model"] = model_cfg["model"]
+            model_section = dict(model_cfg["model"])
+            if "speculative" in model_cfg and "speculative" not in model_section:
+                model_section["speculative"] = model_cfg["speculative"]
+            overrides["model"] = model_section
 
         return cls(**overrides)
 
