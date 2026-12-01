@@ -30,8 +30,8 @@ flowchart LR
 
 - **Intelligent Traffic Governance:** Configurable A/B weighted splits (`gateway/routing/`), deterministic SHA-256 `user_id` sticky assignment, silent shadow execution, and staged canary rollouts updated live via `/admin/config`.
 - **Resilience & Context-Aware Rollback:** Three-state circuit breaker and transparent baseline failover (`0` client 5xx errors under local outages), plus automatic rollback triggered by accuracy drops, error spikes, p95 prefill latency (`ttft_ms`), or context-bucketed decode speed (`tpot_ms` across `short <= 512`, `medium <= 2048`, `long > 2048` in [`configs/thresholds.yaml`](configs/thresholds.yaml)).
-- **ML-Systems Hardware Observability:** Separates prefill (`ttft_ms`) from decode (`tpot_ms`), logs `n_prompt_tokens`, `n_output_tokens`, `model_bytes`, `bandwidth_gbps`, and per-request **Memory Bandwidth Utilization** (`achieved_mbu = model_bytes / (TPOT * BW)`), filtering short responses (`< 16` tokens) to prevent scheduling jitter from skewing utilization charts.
-- **Controlled Benchmarking & Statistics:** Host STREAM bandwidth baseline, `F16` / `Q8_0` / `Q4_K_M` rooflines, Wilson/bootstrap 95% confidence intervals and paired McNemar significance tests, greedy vs sampling entropy sweeps, KV-cache scaling regression across `128–4096` tokens, speculative decoding + API cascade verification, and monthly break-even ($Q^*$) cost modeling.
+- **ML-Systems Hardware Observability:** Separates prefill (`ttft_ms`) from decode (`tpot_ms`), models memory-bandwidth-bound decode (`TPOT ≈ bytes_read / BW`), and logs `n_prompt_tokens`, `n_output_tokens`, `model_bytes`, `bandwidth_gbps`, and per-request **Memory Bandwidth Utilization** (`achieved_mbu = model_bytes / (TPOT * BW)`), filtering short outputs (`< 16` tokens) so scheduling jitter does not skew utilization charts.
+- **Controlled Benchmarking & Statistics:** Host STREAM bandwidth baseline, `F16` / `Q8_0` / `Q4_K_M` rooflines, Wilson/bootstrap 95% confidence intervals and paired McNemar significance tests, greedy vs sampling entropy sweeps, KV-cache scaling regression across `128–4096` tokens, speculative decoding + API cascade verification, and monthly break-even (`Q*`) cost modeling.
 
 ---
 
@@ -90,7 +90,7 @@ cp .env.example .env && docker compose up -d
 | Measure Host Bandwidth | `python scripts/measure_bandwidth.py --array-mb 128 --repeats 7 --update-config` | Records STREAM Copy & Triad GB/s under `results/` |
 | Decode Roofline & MBU | `python scripts/benchmark_roofline.py --models F16 Q8_0 Q4_K_M --n-predict 128` | Pass `--dry-run` to test without `llama-server` |
 | Quantization Tradeoff | `python scripts/benchmark_quantization.py --models F16 Q8_0 Q4_K_M --limit 200` | Wilson/bootstrap CIs, McNemar tests; `--recompute-from` supported |
-| KV Context Scaling | `python scripts/benchmark_context_scaling.py --lengths 128 256 512 1024 2048 4096` | Fits `TPOT = a + b*L` and crossover length $L^*$ |
+| KV Context Scaling | `python scripts/benchmark_context_scaling.py --lengths 128 256 512 1024 2048 4096` | Fits `TPOT = a + b*L` and crossover length `L*` |
 | Decoding Strategy Sweep | `python scripts/benchmark_decoding.py --limit 50 --seeds 3` | Greedy vs `top_k` vs `top_p` accuracy and entropy |
 | Speculative & Cascade | `python scripts/benchmark_speculative.py --mode both --limit 50` | Mode A local draft + Mode B API cascade verify |
 | Legacy DB Migration | `python scripts/migrate_request_logs.py` | Idempotently adds MBU/TTFT/TPOT columns (`NULL` for old rows) |
