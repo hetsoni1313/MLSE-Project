@@ -1,0 +1,217 @@
+{
+  "benchmark": "decoding_strategies",
+  "timestamp": "2026-12-01T09:36:24.987794+00:00",
+  "git_sha": "0ab8600",
+  "model_file": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+  "is_dry_run": true,
+  "hardware": {
+    "cpu": "Apple M4",
+    "cpu_cores_logical": 10,
+    "gpu": "Apple M4 Integrated Metal GPU (Unified Memory)",
+    "ram_bytes": 17179869184,
+    "ram_gb": 16.0,
+    "os": "Darwin 27.0.0",
+    "arch": "arm64",
+    "python_version": "3.13.5",
+    "profile": "apple_m4_16gb",
+    "llama_cpp_version": "not_installed",
+    "threads": 4,
+    "n_gpu_layers": 0,
+    "bandwidth_source": "configured_peak",
+    "configured_peak_bandwidth_gbps": 120.0,
+    "measured_stream_bandwidth_gbps": 84.678,
+    "effective_bandwidth_gbps": 120.0
+  },
+  "sample_count": 20,
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "best_accuracy_condition": "greedy_t0.0",
+  "greedy_wins": true,
+  "chart_path": "docs/img/decoding_accuracy_vs_diversity_dryrun.png",
+  "markdown_table": "| Condition | Strategy | Temp | top_k | top_p | Accuracy (mean\u00b1std) | Invalid Rate | Distinct/Prompt | Entropy (bits) | Mean Lat (ms) |\n|---|---|---:|---:|---:|---:|---:|---:|---:|---:|\n| greedy_t0.0 | greedy | 0.00 | 1 | 1.00 | 100.0% \u00b1 0.0% | 0.0% | 1.00 | 0.000 | 5.2 |\n| top_k_5_t0.5 | top_k | 0.50 | 5 | 1.00 | 85.0% \u00b1 8.7% | 1.7% | 1.45 | 0.401 | 5.3 |\n| top_k_20_t0.5 | top_k | 0.50 | 20 | 1.00 | 71.7% \u00b1 2.9% | 5.0% | 1.80 | 0.710 | 5.4 |\n| top_k_40_t0.5 | top_k | 0.50 | 40 | 1.00 | 58.3% \u00b1 10.4% | 5.0% | 2.15 | 0.968 | 5.6 |\n| top_p_0.80_t0.5 | top_p | 0.50 | 0 | 0.80 | 83.3% \u00b1 11.6% | 1.7% | 1.50 | 0.459 | 5.6 |\n| top_p_0.95_t0.5 | top_p | 0.50 | 0 | 0.95 | 86.7% \u00b1 2.9% | 3.3% | 1.40 | 0.342 | 5.5 |\n| temp_0.2_top_p1.0 | top_p | 0.20 | 0 | 1.00 | 86.7% \u00b1 7.6% | 3.3% | 1.40 | 0.342 | 5.5 |\n| temp_0.7_top_p1.0 | top_p | 0.70 | 0 | 1.00 | 66.7% \u00b1 7.6% | 3.3% | 1.95 | 0.797 | 5.5 |\n| temp_1.0_top_p1.0 | top_p | 1.00 | 0 | 1.00 | 61.7% \u00b1 10.4% | 6.7% | 2.10 | 0.947 | 5.6 |",
+  "conditions": [
+    {
+      "name": "greedy_t0.0",
+      "strategy": "greedy",
+      "temperature": 0.0,
+      "top_k": 1,
+      "top_p": 1.0,
+      "seeds": [
+        42,
+        43,
+        44
+      ],
+      "n_prompts": 20,
+      "accuracy_mean": 1.0,
+      "accuracy_std": 0.0,
+      "invalid_label_rate": 0.0,
+      "mean_distinct_outputs_per_prompt": 1,
+      "mean_answer_entropy_bits": 0.0,
+      "mean_latency_ms": 5.23,
+      "mean_tpot_ms": null
+    },
+    {
+      "name": "top_k_5_t0.5",
+      "strategy": "top_k",
+      "temperature": 0.5,
+      "top_k": 5,
+      "top_p": 1.0,
+      "seeds": [
+        42,
+        43,
+        44
+      ],
+      "n_prompts": 20,
+      "accuracy_mean": 0.85,
+      "accuracy_std": 0.0866,
+      "invalid_label_rate": 0.0167,
+      "mean_distinct_outputs_per_prompt": 1.45,
+      "mean_answer_entropy_bits": 0.4007,
+      "mean_latency_ms": 5.32,
+      "mean_tpot_ms": null
+    },
+    {
+      "name": "top_k_20_t0.5",
+      "strategy": "top_k",
+      "temperature": 0.5,
+      "top_k": 20,
+      "top_p": 1.0,
+      "seeds": [
+        42,
+        43,
+        44
+      ],
+      "n_prompts": 20,
+      "accuracy_mean": 0.7167,
+      "accuracy_std": 0.0289,
+      "invalid_label_rate": 0.05,
+      "mean_distinct_outputs_per_prompt": 1.8,
+      "mean_answer_entropy_bits": 0.7095,
+      "mean_latency_ms": 5.44,
+      "mean_tpot_ms": null
+    },
+    {
+      "name": "top_k_40_t0.5",
+      "strategy": "top_k",
+      "temperature": 0.5,
+      "top_k": 40,
+      "top_p": 1.0,
+      "seeds": [
+        42,
+        43,
+        44
+      ],
+      "n_prompts": 20,
+      "accuracy_mean": 0.5833,
+      "accuracy_std": 0.1041,
+      "invalid_label_rate": 0.05,
+      "mean_distinct_outputs_per_prompt": 2.15,
+      "mean_answer_entropy_bits": 0.968,
+      "mean_latency_ms": 5.56,
+      "mean_tpot_ms": null
+    },
+    {
+      "name": "top_p_0.80_t0.5",
+      "strategy": "top_p",
+      "temperature": 0.5,
+      "top_k": 0,
+      "top_p": 0.8,
+      "seeds": [
+        42,
+        43,
+        44
+      ],
+      "n_prompts": 20,
+      "accuracy_mean": 0.8333,
+      "accuracy_std": 0.1155,
+      "invalid_label_rate": 0.0167,
+      "mean_distinct_outputs_per_prompt": 1.5,
+      "mean_answer_entropy_bits": 0.4591,
+      "mean_latency_ms": 5.6,
+      "mean_tpot_ms": null
+    },
+    {
+      "name": "top_p_0.95_t0.5",
+      "strategy": "top_p",
+      "temperature": 0.5,
+      "top_k": 0,
+      "top_p": 0.95,
+      "seeds": [
+        42,
+        43,
+        44
+      ],
+      "n_prompts": 20,
+      "accuracy_mean": 0.8667,
+      "accuracy_std": 0.0289,
+      "invalid_label_rate": 0.0333,
+      "mean_distinct_outputs_per_prompt": 1.4,
+      "mean_answer_entropy_bits": 0.3422,
+      "mean_latency_ms": 5.52,
+      "mean_tpot_ms": null
+    },
+    {
+      "name": "temp_0.2_top_p1.0",
+      "strategy": "top_p",
+      "temperature": 0.2,
+      "top_k": 0,
+      "top_p": 1.0,
+      "seeds": [
+        42,
+        43,
+        44
+      ],
+      "n_prompts": 20,
+      "accuracy_mean": 0.8667,
+      "accuracy_std": 0.0764,
+      "invalid_label_rate": 0.0333,
+      "mean_distinct_outputs_per_prompt": 1.4,
+      "mean_answer_entropy_bits": 0.3422,
+      "mean_latency_ms": 5.54,
+      "mean_tpot_ms": null
+    },
+    {
+      "name": "temp_0.7_top_p1.0",
+      "strategy": "top_p",
+      "temperature": 0.7,
+      "top_k": 0,
+      "top_p": 1.0,
+      "seeds": [
+        42,
+        43,
+        44
+      ],
+      "n_prompts": 20,
+      "accuracy_mean": 0.6667,
+      "accuracy_std": 0.0764,
+      "invalid_label_rate": 0.0333,
+      "mean_distinct_outputs_per_prompt": 1.95,
+      "mean_answer_entropy_bits": 0.7969,
+      "mean_latency_ms": 5.53,
+      "mean_tpot_ms": null
+    },
+    {
+      "name": "temp_1.0_top_p1.0",
+      "strategy": "top_p",
+      "temperature": 1.0,
+      "top_k": 0,
+      "top_p": 1.0,
+      "seeds": [
+        42,
+        43,
+        44
+      ],
+      "n_prompts": 20,
+      "accuracy_mean": 0.6167,
+      "accuracy_std": 0.1041,
+      "invalid_label_rate": 0.0667,
+      "mean_distinct_outputs_per_prompt": 2.1,
+      "mean_answer_entropy_bits": 0.9472,
+      "mean_latency_ms": 5.56,
+      "mean_tpot_ms": null
+    }
+  ]
+}

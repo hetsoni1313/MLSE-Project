@@ -52,3 +52,14 @@ Every evaluation records:
 - Timestamp
 - Random seed (42 for all data splits)
 
+## Decoding Strategy Analysis
+
+For closed-set intent classification across 77 canonical Banking77 labels, **greedy decoding (`strategy: greedy`, `temperature: 0.0`)** is expected to achieve the highest exact-match accuracy and lowest invalid-label rate because there is a single deterministic label rather than open-ended prose where lexical diversity is beneficial. Sampling (`top_k`, `top_p`, `temperature > 0`) introduces variance across seeds, inflating output entropy and increasing the chance of hallucinated or slightly off-taxonomy labels without improving classification precision.
+
+- **Configuration & Observability:** `configs/model.yaml` exposes `decoding: {strategy, temperature, top_k, top_p, seed}` (default `greedy`, `temperature: 0.0`). Explicit parameters (`temperature`, `top_k`, `top_p`, `seed`) are forwarded directly to `llama.cpp` and logged as `decoding_strategy` and `decoding_params` on every request in `request_logs`.
+- **Reproduce on live `llama-server`:**
+  ```bash
+  python scripts/benchmark_decoding.py --dataset data/splits/golden_test.json --limit 50 --seeds 3
+  ```
+- **Current status:** Awaiting live `llama-server` + GGUF model deployment (`docs/BLOCKERS.md`); pipeline, entropy/diversity calculations, and chart generation (`docs/img/decoding_accuracy_vs_diversity_dryrun.png`) are verified under `--dry-run`.
+

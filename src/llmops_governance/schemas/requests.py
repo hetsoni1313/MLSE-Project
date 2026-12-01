@@ -36,6 +36,8 @@ class ClassifyResponse(BaseModel):
     backend: str = ""
     input_tokens: int = 0
     output_tokens: int = 0
+    decoding_strategy: str = "greedy"
+    decoding_params: dict = Field(default_factory=dict)
     fallback_used: bool = False
     fallback_reason: str | None = None
     model_name: str

@@ -96,7 +96,7 @@ class BaselineAPIBackend(ModelBackend):
         if not self._api_key:
             logger.warning("no_api_key_configured", backend="baseline")
             mock = MockBaselineBackend()
-            return await mock.predict(message)
+            return await mock.predict(message, strategy_params=strategy_params)
 
         params = dict(strategy_params or {})
         temperature = float(params.get("temperature", 0.0))
@@ -385,7 +385,12 @@ class MockBaselineBackend(ModelBackend):
     def name(self) -> str:
         return "mock-baseline (NOT REAL API)"
 
-    async def predict(self, message: str) -> PredictionResult:
+    async def predict(
+        self,
+        message: str,
+        *,
+        strategy_params: dict[str, Any] | None = None,
+    ) -> PredictionResult:
         """Return a deterministic mock prediction with synthetic TTFT/TPOT."""
         start = time.perf_counter()
         msg_lower = message.lower()
@@ -395,6 +400,7 @@ class MockBaselineBackend(ModelBackend):
                 prediction = label
                 break
 
+        params = dict(strategy_params or {"strategy": "greedy", "temperature": 0.0, "seed": 42})
         total_ms = (time.perf_counter() - start) * 1000.0 + 50.0
         ttft_ms = 34.0
         out_tokens = 5
@@ -411,6 +417,8 @@ class MockBaselineBackend(ModelBackend):
             backend="mock_baseline",
             valid_output=True,
             raw_response=prediction,
+            decoding_strategy=str(params.get("strategy", "greedy")),
+            decoding_params=params,
             metadata={"is_mock": True, "warning": "This is a mock, not a real API result"},
         )
 

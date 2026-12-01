@@ -168,9 +168,12 @@ class LlamaStreamClient:
         extra: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Build explicit decoding parameters for llama.cpp (never rely on server defaults)."""
-        eff_temp = 0.0 if strategy == "greedy" else float(temperature)
-        eff_top_k = 1 if strategy == "greedy" else int(top_k)
-        eff_top_p = 1.0 if strategy == "greedy" else float(top_p)
+        if strategy == "greedy":
+            eff_temp, eff_top_k, eff_top_p = 0.0, 1, 1.0
+        elif strategy == "top_k":
+            eff_temp, eff_top_k, eff_top_p = float(temperature), int(top_k), 1.0
+        else:
+            eff_temp, eff_top_k, eff_top_p = float(temperature), 0, float(top_p)
 
         params: dict[str, Any] = {
             "strategy": strategy,

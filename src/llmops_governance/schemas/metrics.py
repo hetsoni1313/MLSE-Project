@@ -27,6 +27,8 @@ class RequestLogRecord(BaseModel):
     ttft_ms: float | None = None
     tpot_ms: float | None = None
     backend: str | None = None
+    decoding_strategy: str | None = None
+    decoding_params: str | None = None
     tokens_per_second: float | None = None
     estimated_cost: float = 0.0
     fallback_used: bool = False

@@ -25,6 +25,8 @@ _REQUEST_LOG_MIGRATION_COLUMNS: dict[str, str] = {
     "ttft_ms": "FLOAT",
     "tpot_ms": "FLOAT",
     "backend": "VARCHAR(32)",
+    "decoding_strategy": "VARCHAR(32)",
+    "decoding_params": "TEXT",
 }
 
 
