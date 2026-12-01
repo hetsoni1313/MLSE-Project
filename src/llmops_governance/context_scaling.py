@@ -7,14 +7,6 @@ import statistics
 from pathlib import Path
 from typing import Any
 
-os.environ.setdefault("MPLCONFIGDIR", "/tmp/matplotlib_cache")  # noqa: S108
-
-import matplotlib as mpl
-
-mpl.use("Agg")
-import matplotlib.pyplot as plt
-from scipy import stats
-
 from llmops_governance.hardware import (
     compute_mbu,
     estimate_kv_bytes_from_gguf,
@@ -202,6 +194,8 @@ def fit_tpot_linear_scaling(
             "p_value": None,
         }
 
+    from scipy import stats  # noqa: PLC0415
+
     xs = [float(p["effective_prompt_tokens"]) for p in valid]
     ys = [float(p["median_tpot_ms"]) for p in valid]
     reg = stats.linregress(xs, ys)
@@ -314,6 +308,12 @@ def plot_context_scaling_chart(
     is_dry_run: bool = False,
 ) -> Path:
     """Save 2-panel chart comparing TPOT & TTFT growth against prompt context length."""
+    os.environ.setdefault("MPLCONFIGDIR", "/tmp/matplotlib_cache")  # noqa: S108
+    import matplotlib as mpl  # noqa: PLC0415
+
+    mpl.use("Agg")
+    import matplotlib.pyplot as plt  # noqa: PLC0415
+
     target = Path(out_path)
     target.parent.mkdir(parents=True, exist_ok=True)
 

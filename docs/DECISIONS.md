@@ -17,7 +17,7 @@ Decisions recorded autonomously while upgrading `MLSE-Project` into an ML-system
   1. Neither `llama-server` nor `llama-quantize` was installed, and no `.gguf` files existed under `~/.cache/llmops-governance/models/` (user indicated existing fine-tuned GGUFs reside externally).
   2. No `OPENAI_API_KEY` was set (`MockBaselineBackend` is used).
   3. `gh auth status` was not authenticated (though `git push origin` works via credential helper).
-- **Decision:** Implement full real code paths for `llama.cpp` SSE streaming, GGUF metadata parsing, quantization/speculative/context benchmarks, plus clearly labeled `--dry-run` / in-process mock SSE server support so every pipeline and edge case is end-to-end verified in code and CI. Never present `--dry-run` outputs as real model measurements; record exact gaps and rerun commands in `docs/BLOCKERS.md`. Use git push + `docs/plans/<task-id>-PR.md` when `gh` is unauthenticated.
+- **Decision:** Implement full real code paths for `llama.cpp` SSE streaming, GGUF metadata parsing, quantization/speculative/context benchmarks, plus clearly labeled `--dry-run` / in-process mock SSE server support so every pipeline and edge case is end-to-end verified in code and CI. Never present `--dry-run` outputs as real model measurements; record exact gaps and rerun commands in `docs/BLOCKERS.md`. Use `git push` via HTTPS credentials when `gh` is unauthenticated.
 
 ## D04 — Results Directory & `.gitignore` Hygiene
 - **Context:** Prompt requires saving raw outputs under `results/` while keeping `.gitignore` covering `.env`, `*.gguf`, and large results.

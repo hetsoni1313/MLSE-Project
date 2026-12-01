@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import os
 import pathlib
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
 from gateway.backends import ModelBackend, PredictionResult
 from gateway.backends.fault_injection import FaultInjectionBackend
 from gateway.main import create_app
+
+from llmops_governance.config.settings import get_settings
 
 
 def _make_dummy_backend(name: str = "mock-local", prediction: str = "change_pin") -> AsyncMock:
@@ -93,19 +95,20 @@ class TestFaultInjectionBackendUnit:
 
 
 @pytest.fixture
-def fault_gateway_client():
+def fault_gateway_client(tmp_path: pathlib.Path):
     """Create a gateway test client with fault injection enabled."""
-    os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///./data/test_fault_llmops.db"
-    os.environ["ADMIN_API_KEY"] = "admin-secret-test"
-    os.environ["FAULT_INJECTION_ENABLED"] = "true"
-
-    app = create_app()
-    with TestClient(app) as client:
-        yield client
-
-    test_db = pathlib.Path("./data/test_fault_llmops.db")
-    if test_db.exists():
-        test_db.unlink()
+    db_file = tmp_path / "test_fault_llmops.db"
+    env_vars = {
+        "DATABASE_URL": f"sqlite+aiosqlite:///{db_file}",
+        "ADMIN_API_KEY": "admin-secret-test",
+        "FAULT_INJECTION_ENABLED": "true",
+    }
+    with patch.dict(os.environ, env_vars):
+        get_settings.cache_clear()
+        app = create_app()
+        with TestClient(app) as client:
+            yield client
+        get_settings.cache_clear()
 
 
 class TestFaultGatewayIntegration:

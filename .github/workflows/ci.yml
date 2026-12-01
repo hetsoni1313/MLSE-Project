@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
     branches: [main]
 
@@ -48,5 +48,5 @@ jobs:
 
       - name: Validate configs
         run: |
-          python -c "import yaml; [yaml.safe_load(open(f'configs/{c}.yaml')) for c in ['default','routing','thresholds','pricing','model','logging']]"
+          python -c "import yaml; [yaml.safe_load(open(f'configs/{c}.yaml')) for c in ['default','routing','thresholds','pricing','model','logging','hardware']]"
 

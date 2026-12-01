@@ -31,4 +31,4 @@ See [`docs/BLOCKERS.md`](docs/BLOCKERS.md) for full details and ready-to-run com
 1. No `.gguf` model files under `~/.cache/llmops-governance/models/` (`F16`, `Q8_0`, `Q4_K_M`, draft).
 2. `llama-server` and `llama-quantize` are not installed in `PATH` (`brew install llama.cpp`).
 3. `OPENAI_API_KEY` is unset (`.env` absent; gateway uses `MockBaselineBackend`).
-4. `gh auth status` is unauthenticated, so branch pushes succeeded via HTTPS git credentials and PR bodies are saved under `docs/plans/`.
+4. `gh auth status` is unauthenticated, so branch pushes (`develop` and `main`) use HTTPS git credentials directly.
