@@ -22,9 +22,13 @@ logger = get_logger(__name__)
 # Columns added over time to `request_logs` mapped to SQL column definitions.
 _REQUEST_LOG_MIGRATION_COLUMNS: dict[str, str] = {
     "n_prompt_tokens": "INTEGER",
+    "n_output_tokens": "INTEGER",
     "total_ms": "FLOAT",
     "ttft_ms": "FLOAT",
     "tpot_ms": "FLOAT",
+    "model_bytes": "BIGINT",
+    "bandwidth_gbps": "FLOAT",
+    "achieved_mbu": "FLOAT",
     "backend": "VARCHAR(32)",
     "decoding_strategy": "VARCHAR(32)",
     "decoding_params": "TEXT",

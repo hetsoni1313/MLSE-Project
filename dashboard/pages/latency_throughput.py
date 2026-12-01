@@ -9,6 +9,8 @@ import streamlit as st
 from dashboard.services.db_service import DashboardDB
 
 from llmops_governance.context_scaling import compute_scaling_by_prompt_length
+from llmops_governance.hardware import load_hardware_config
+from llmops_governance.mbu_analytics import filter_and_summarize_mbu_requests
 from llmops_governance.metrics.latency_budget import (
     compute_backend_ttft_tpot_summary,
     compute_latency_budget_breakdown,
@@ -158,6 +160,77 @@ def render() -> None:
                 )
                 st.plotly_chart(fig_ttft_ctx, use_container_width=True)
         if scaling["buckets"]:
-            st.dataframe(pd.DataFrame(scaling["buckets"]), use_container_width=True, hide_index=True)
+            st.dataframe(
+                pd.DataFrame(scaling["buckets"]), use_container_width=True, hide_index=True
+            )
     else:
         st.info("No prompt-token scaling telemetry recorded yet.")
+
+    st.subheader("📊 Per-Request Decode MBU & Short-Output Filtering")
+    default_min_tok = int(load_hardware_config().get("min_output_tokens_for_mbu", 16))
+    min_out_tokens = st.slider(
+        "Minimum output tokens for MBU aggregation (filters short-output noise)",
+        min_value=1,
+        max_value=128,
+        value=default_min_tok,
+        step=1,
+    )
+    mbu_df = db.get_mbu_requests_df(limit=2000)
+    mbu_rows = (
+        mbu_df.replace({float("nan"): None}).to_dict(orient="records") if not mbu_df.empty else []
+    )
+    mbu_summary = filter_and_summarize_mbu_requests(
+        mbu_rows,
+        min_output_tokens=min_out_tokens,
+    )
+    if mbu_summary["filtered_count"] > 0:
+        mc1, mc2, mc3 = st.columns(3)
+        with mc1:
+            st.metric("Median Decode MBU", f"{mbu_summary['median_mbu'] * 100:.1f}%")
+        with mc2:
+            st.metric(
+                "Underutilized (< 30% MBU)",
+                f"{mbu_summary['underutilized_pct']:.1f}%",
+                delta=mbu_summary["status_label"],
+                delta_color="inverse" if mbu_summary["underutilized_count"] > 0 else "normal",
+            )
+        with mc3:
+            st.metric(
+                "Sustained Decode Requests",
+                f"{mbu_summary['filtered_count']} / {mbu_summary['total_with_mbu']}",
+            )
+        if mbu_summary["underutilized_count"] > 0:
+            st.warning(
+                f"Flagged `{mbu_summary['status_label']}`: {mbu_summary['underutilized_count']} "
+                "local requests ran below 30% Memory Bandwidth Utilization."
+            )
+
+        series_df = pd.DataFrame(mbu_summary["series"])
+        p1, p2 = st.columns(2)
+        with p1:
+            fig_mbu_ts = px.line(
+                series_df,
+                x="timestamp",
+                y="achieved_mbu_pct",
+                markers=True,
+                title="Per-Request Decode MBU (%) Over Time",
+            )
+            fig_mbu_ts.add_hline(y=30.0, line_dash="dash", line_color="red")
+            fig_mbu_ts.update_layout(yaxis_title="Achieved MBU (%)", height=320)
+            st.plotly_chart(fig_mbu_ts, use_container_width=True)
+        with p2:
+            fig_mbu_hist = px.histogram(
+                series_df,
+                x="achieved_mbu_pct",
+                nbins=20,
+                title="Per-Request Decode MBU Distribution (%)",
+            )
+            fig_mbu_hist.add_vline(x=30.0, line_dash="dash", line_color="red")
+            fig_mbu_hist.update_layout(xaxis_title="Achieved MBU (%)", height=320)
+            st.plotly_chart(fig_mbu_hist, use_container_width=True)
+    else:
+        st.info(
+            f"No local requests with `achieved_mbu` and >= {min_out_tokens} output tokens yet. "
+            "Short Banking77 labels (< 16 tokens) are excluded by default to avoid single-chunk "
+            "scheduling jitter distorting MBU; lower the slider or send longer-output local requests."
+        )

@@ -26,8 +26,10 @@ from gateway.resilience.rollback import RollbackMonitor
 from gateway.routing.config import RoutingConfig
 from gateway.routing.engine import RoutingEngine
 from gateway.services import RequestLogger
-from llmops_governance.config.settings import get_settings
+from llmops_governance.config.settings import _load_yaml, get_settings
+from llmops_governance.hardware import get_peak_bandwidth_gbps
 from llmops_governance.logging.setup import configure_logging, get_logger
+from llmops_governance.mbu_analytics import resolve_local_model_bytes
 from llmops_governance.metrics.collector import MetricsCollector
 from llmops_governance.metrics.database import DatabaseManager
 
@@ -52,6 +54,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     # ── Settings ──────────────────────────────────────────────────────
     app.state.settings = settings
+    app.state.bandwidth_gbps = get_peak_bandwidth_gbps()
 
     # ── Backends ──────────────────────────────────────────────────────
     api_key = os.getenv("OPENAI_API_KEY", "")
@@ -62,11 +65,19 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         baseline = MockBaselineBackend()
     app.state.baseline_backend = baseline
 
+    model_cfg = _load_yaml("model.yaml").get("model", {})
+    model_filename = str(model_cfg.get("filename", "qwen2.5-1.5b-instruct-q4_k_m.gguf"))
+    local_model_bytes = resolve_local_model_bytes(
+        cache_dir=settings.model.model_cache_dir,
+        filename=model_filename,
+    )
     decoding_params = settings.model.decoding.to_llama_params(max_tokens=30, stop=["\n"])
     local = LocalModelBackend(
         server_url=settings.model.llama_server_url,
         timeout_ms=settings.model.local_model_timeout_ms,
+        model_name=model_filename,
         decoding_params=decoding_params,
+        model_bytes=local_model_bytes,
     )
     app.state.local_backend = local
 

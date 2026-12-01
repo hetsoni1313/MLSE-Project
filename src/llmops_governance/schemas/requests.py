@@ -37,6 +37,10 @@ class ClassifyResponse(BaseModel):
     input_tokens: int = 0
     output_tokens: int = 0
     n_prompt_tokens: int | None = None
+    n_output_tokens: int | None = None
+    model_bytes: int | None = None
+    bandwidth_gbps: float | None = None
+    achieved_mbu: float | None = None
     decoding_strategy: str = "greedy"
     decoding_params: dict = Field(default_factory=dict)
     fallback_used: bool = False

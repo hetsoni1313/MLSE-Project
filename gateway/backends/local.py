@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -11,6 +12,7 @@ from gateway.backends import ModelBackend, PredictionResult
 from llmops_governance.core.constants import BANKING77_LABELS, FEW_SHOT_EXAMPLES
 from llmops_governance.llama_client import LlamaStreamClient
 from llmops_governance.logging.setup import get_logger
+from llmops_governance.mbu_analytics import resolve_local_model_bytes
 from llmops_governance.utils.validation import normalize_label, validate_label
 
 logger = get_logger(__name__)
@@ -44,11 +46,18 @@ class LocalModelBackend(ModelBackend):
         timeout_ms: int = 10000,
         model_name: str = "local-gguf",
         decoding_params: dict[str, Any] | None = None,
+        model_path: str | Path | None = None,
+        model_bytes: int | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self._server_url = server_url or os.getenv("LLAMA_SERVER_URL", "http://localhost:8081")
         self._timeout_ms = timeout_ms
         self._model_name = model_name
+        self._model_bytes = (
+            model_bytes
+            if model_bytes is not None
+            else resolve_local_model_bytes(model_path=model_path)
+        )
         self._transport = transport
         self._stream_client = LlamaStreamClient(
             server_url=self._server_url,
@@ -123,6 +132,7 @@ class LocalModelBackend(ModelBackend):
             output_tokens=stream_res.n_output_tokens,
             model_name=self._model_name,
             backend="local",
+            model_bytes=self._model_bytes,
             valid_output=valid,
             raw_response=raw,
             tokens_per_second=tps,

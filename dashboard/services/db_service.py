@@ -147,6 +147,19 @@ class DashboardDB:
         except Exception:
             return {}
 
+    def get_mbu_requests_df(self, limit: int = 2000) -> pd.DataFrame:
+        """Fetch per-request MBU and hardware provenance telemetry."""
+        try:
+            return pd.read_sql(
+                f"SELECT timestamp, backend, route, model_name, n_prompt_tokens, "
+                f"n_output_tokens, input_tokens, output_tokens, ttft_ms, tpot_ms, "
+                f"model_bytes, bandwidth_gbps, achieved_mbu, decoding_strategy "
+                f"FROM request_logs ORDER BY timestamp DESC LIMIT {int(limit)}",
+                self._engine,
+            )
+        except Exception:
+            return pd.DataFrame()
+
     def get_rollback_events(self) -> pd.DataFrame:
         """Get rollback events."""
         try:
