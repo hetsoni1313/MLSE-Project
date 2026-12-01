@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Generator
 from contextlib import contextmanager
-from typing import Any, Generator
+from typing import Any
 
 import pandas as pd
 from sqlalchemy import create_engine, text
@@ -108,21 +109,29 @@ class DashboardDB:
             return pd.DataFrame()
 
     def get_latency_by_route(self) -> pd.DataFrame:
-        """Get latency, TTFT, and TPOT telemetry by route and backend."""
+        """Get latency, TTFT, TPOT, and prompt-length telemetry by route and backend."""
         try:
             return pd.read_sql(
-                "SELECT route, backend, latency_ms, total_ms, ttft_ms, tpot_ms, output_tokens "
+                "SELECT route, backend, latency_ms, total_ms, ttft_ms, tpot_ms, "
+                "input_tokens, n_prompt_tokens, output_tokens "
                 "FROM request_logs WHERE latency_ms > 0",
                 self._engine,
             )
         except Exception:
             try:
                 return pd.read_sql(
-                    "SELECT route, latency_ms FROM request_logs WHERE latency_ms > 0",
+                    "SELECT route, backend, latency_ms, total_ms, ttft_ms, tpot_ms, "
+                    "input_tokens, output_tokens FROM request_logs WHERE latency_ms > 0",
                     self._engine,
                 )
             except Exception:
-                return pd.DataFrame()
+                try:
+                    return pd.read_sql(
+                        "SELECT route, latency_ms FROM request_logs WHERE latency_ms > 0",
+                        self._engine,
+                    )
+                except Exception:
+                    return pd.DataFrame()
 
     def get_cost_by_route(self) -> dict[str, float]:
         """Get total cost by route."""

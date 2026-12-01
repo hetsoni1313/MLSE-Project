@@ -8,6 +8,16 @@ thresholds:
     max_p95_tpot_ms: 150
     evaluation_window: 300  # seconds
     min_labelled_samples: 50
+    context_buckets:
+      short:
+        max_tokens: 512
+        max_p95_tpot_ms: 150
+      medium:
+        max_tokens: 2048
+        max_p95_tpot_ms: 200
+      long:
+        max_tokens: null
+        max_p95_tpot_ms: 300
 
   alerts:
     accuracy_warning: 0.80

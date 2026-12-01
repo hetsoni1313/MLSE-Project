@@ -82,3 +82,14 @@ We evaluate `F16`, `Q8_0`, and `Q4_K_M` quantizations on identical Banking77 gol
   ```
 - **Current status:** Local `F16`/`Q8_0`/`Q4_K_M` `.gguf` files and `llama-quantize`/`llama-server` binaries are not yet installed in the workspace (`docs/BLOCKERS.md`). Missing variants are explicitly reported (exit code `2` in live mode) rather than fabricating metrics, and pipeline + statistical computation + `notebooks/quantization_tradeoff.ipynb` are verified under `--dry-run` (`results/quantization_dryrun_*.json`).
 
+## KV Cache & Context-Length Scaling
+
+During autoregressive decoding at prompt length $L$, every generated token must stream both the model weights ($W$) and the accumulated Key/Value tensors ($KV(L) = 2 \cdot n_{\text{layers}} \cdot n_{\text{kv\_heads}} \cdot d_{\text{head}} \cdot b_{\text{elem}} \cdot L$) from unified memory, yielding predicted decode time per output token $\text{TPOT}(L) \approx \frac{W + KV(L)}{\text{BW}}$. By running controlled prompts from 128 to 4096 tokens (`scripts/benchmark_context_scaling.py`), we fit linear scaling $\text{TPOT} = a + b \cdot L$ and locate the crossover length $L^* = W / KV_{\text{per\_token}}$ where KV-cache traffic equals weight reads.
+
+- **Bandwidth Bottleneck vs Capacity Bottleneck:** On memory-bandwidth-bound decode (e.g., Apple Silicon 16 GB unified memory), KV-cache growth slows down token generation continuously as a **bandwidth bottleneck** long before total resident memory ($W + KV_{\text{pool}}$) exhausts RAM and triggers swapping or OOM (**capacity bottleneck**). Even when Q4_K_M weights (~0.99 GB) plus a 4096-token FP16 KV cache fit comfortably inside 16 GB unified memory, streaming additional KV bytes on every step proportionally raises TPOT—which is why `RollbackMonitor` evaluates TPOT against context-length SLO buckets (`short <= 512`, `medium <= 2048`, `long > 2048`) rather than one flat threshold.
+- **Reproduce on live `llama-server`:**
+  ```bash
+  python scripts/benchmark_context_scaling.py --model Q4_K_M --lengths 128 256 512 1024 2048 4096 --repeats 5
+  ```
+- **Current status:** Awaiting local GGUF + `llama-server` (`docs/BLOCKERS.md`); KV math, linear fit, bucketed rollback SLOs, and chart pipeline (`docs/img/context_scaling_dryrun.png`) are verified under `--dry-run`.
+
