@@ -63,3 +63,22 @@ For closed-set intent classification across 77 canonical Banking77 labels, **gre
   ```
 - **Current status:** Awaiting live `llama-server` + GGUF model deployment (`docs/BLOCKERS.md`); pipeline, entropy/diversity calculations, and chart generation (`docs/img/decoding_accuracy_vs_diversity_dryrun.png`) are verified under `--dry-run`.
 
+## Quantization Tradeoff
+
+We evaluate `F16`, `Q8_0`, and `Q4_K_M` quantizations on identical Banking77 golden test examples (`data/splits/golden_test.json`) using fixed **greedy decoding (`seed=42`)** so accuracy differences reflect quantization noise rather than sampling variance.
+
+- **Uncertainty & Hypothesis Testing:** Per-variant accuracy uncertainty is reported via both exact 95% **Wilson score intervals** and non-parametric **percentile bootstrap** (2,000 resamples). Pairwise significance between variants (for example `F16` vs `Q4_K_M`) is tested on paired per-example correctness flags using **McNemar's test** (exact two-sided binomial when discordant pairs `b + c <= 25`; continuity-corrected $\chi^2$ otherwise), accompanied by paired bootstrap 95% CIs on accuracy delta and efficiency ratios (`accuracy_per_gb`, `accuracy_per_ms`).
+- **Generating Quantized Variants & Recomputing Without Re-Running Inference:**
+  ```bash
+  # Quantize an F16 GGUF into Q8_0 and Q4_K_M locally with llama.cpp
+  llama-quantize ~/.cache/llmops-governance/models/qwen2.5-1.5b-banking77-f16.gguf ~/.cache/llmops-governance/models/qwen2.5-1.5b-banking77-q8_0.gguf Q8_0
+  llama-quantize ~/.cache/llmops-governance/models/qwen2.5-1.5b-banking77-f16.gguf ~/.cache/llmops-governance/models/qwen2.5-1.5b-banking77-q4_k_m.gguf Q4_K_M
+
+  # Run full benchmark (or pass --auto-quantize if llama-quantize + F16 are present)
+  python scripts/benchmark_quantization.py --models F16 Q8_0 Q4_K_M --dataset data/splits/golden_test.json --limit 200
+
+  # Recompute all statistics from saved raw predictions without calling llama-server
+  python scripts/benchmark_quantization.py --recompute-from results/quantization_predictions_<ts>.json
+  ```
+- **Current status:** Local `F16`/`Q8_0`/`Q4_K_M` `.gguf` files and `llama-quantize`/`llama-server` binaries are not yet installed in the workspace (`docs/BLOCKERS.md`). Missing variants are explicitly reported (exit code `2` in live mode) rather than fabricating metrics, and pipeline + statistical computation + `notebooks/quantization_tradeoff.ipynb` are verified under `--dry-run` (`results/quantization_dryrun_*.json`).
+
