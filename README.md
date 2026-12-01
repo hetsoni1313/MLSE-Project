@@ -138,6 +138,38 @@ python -m loadtest.replay --scenario shadow --requests 50
 python -m loadtest.replay --scenario canary_50 --requests 50
 ```
 
+## 📏 Measure Your Machine
+
+Decode latency in batch-size-1 autoregressive inference is governed by DRAM memory bandwidth:
+
+```text
+TPOT ≈ model_bytes / memory_bandwidth
+MBU  = model_bytes / (tpot_ms * 0.001 * peak_bandwidth_gbps * 1e9)
+```
+
+1. **Measure host memory bandwidth (NumPy STREAM Copy/Triad)** vs configured hardware peak (`configs/hardware.yaml`):
+
+```bash
+python scripts/measure_bandwidth.py --array-mb 128 --repeats 7 --warmup 2 --update-config
+```
+
+Measured on **Apple M4 (16 GB Unified Memory)** (`results/hardware_bandwidth_20261201_091535.json`):
+- Configured LPDDR5X Peak: `120.0 GB/s`
+- NumPy STREAM Copy Median: `84.678 GB/s` (max `87.734 GB/s`)
+- NumPy STREAM Triad Median: `51.752 GB/s`
+
+> Single-process NumPy CPU loops achieve ~70.6% of Apple's multi-channel theoretical LPDDR5X ceiling; `configs/hardware.yaml` makes `bandwidth_source` selectable (`configured_peak` default vs `measured_stream`).
+
+2. **Run controlled decode roofline across quantizations** (`F16`, `Q8_0`, `Q4_K_M`, forced fixed `n_predict=128`, `ignore_eos=True`):
+
+```bash
+# Requires llama-server in PATH and GGUF files in ~/.cache/llmops-governance/models/
+python scripts/benchmark_roofline.py --models F16 Q8_0 Q4_K_M --n-predict 128 --repeats 5 --warmup 2
+
+# Pipeline check without GGUFs (never treated as real hardware numbers)
+python scripts/benchmark_roofline.py --models F16 Q8_0 Q4_K_M --n-predict 16 --repeats 3 --dry-run
+```
+
 ## 🔧 Configuration
 
 ### Routing (`configs/routing.yaml`)
