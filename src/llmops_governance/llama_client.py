@@ -364,6 +364,7 @@ class _SimulatedSSEStream(httpx.AsyncByteStream):
         tpot_delay_s: float = 0.005,
         openai_format: bool = True,
         usage_tokens: int | None = None,
+        extra_timings: dict[str, Any] | None = None,
     ) -> None:
         self._tokens = tokens
         self._prompt_tokens = prompt_tokens
@@ -371,6 +372,7 @@ class _SimulatedSSEStream(httpx.AsyncByteStream):
         self._tpot_delay_s = tpot_delay_s
         self._openai_format = openai_format
         self._usage_tokens = usage_tokens
+        self._extra_timings = extra_timings
 
     async def __aiter__(self) -> AsyncIterator[bytes]:
         if not self._tokens:
@@ -411,6 +413,12 @@ class _SimulatedSSEStream(httpx.AsyncByteStream):
                         "prompt_tokens": self._prompt_tokens,
                         "completion_tokens": out_n,
                     }
+                    if self._extra_timings:
+                        chunk["timings"] = {
+                            "prompt_n": self._prompt_tokens,
+                            "predicted_n": out_n,
+                            **self._extra_timings,
+                        }
                 yield f"data: {json.dumps(chunk)}\n\n".encode()
             else:
                 chunk = {
@@ -421,6 +429,7 @@ class _SimulatedSSEStream(httpx.AsyncByteStream):
                     chunk["timings"] = {
                         "prompt_n": self._prompt_tokens,
                         "predicted_n": out_n,
+                        **(self._extra_timings or {}),
                     }
                 yield f"data: {json.dumps(chunk)}\n\n".encode()
 
@@ -438,11 +447,13 @@ class MockLlamaTransport(httpx.AsyncBaseTransport):
         ttft_delay_s: float = 0.01,
         tpot_delay_s: float = 0.004,
         status_code: int = 200,
+        extra_timings: dict[str, Any] | None = None,
     ) -> None:
         self._factory = response_factory
         self._ttft_delay_s = ttft_delay_s
         self._tpot_delay_s = tpot_delay_s
         self._status_code = status_code
+        self._extra_timings = extra_timings
         self.recorded_payloads: list[dict[str, Any]] = []
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
@@ -470,6 +481,7 @@ class MockLlamaTransport(httpx.AsyncBaseTransport):
             ttft_delay_s=self._ttft_delay_s,
             tpot_delay_s=self._tpot_delay_s,
             openai_format=openai_format,
+            extra_timings=self._extra_timings,
         )
         return httpx.Response(
             200,

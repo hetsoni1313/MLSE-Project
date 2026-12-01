@@ -34,3 +34,10 @@ model:
     Message: {message}
     Intent:<|end_of_turn|>
     <|begin_of_turn|>model
+
+speculative:
+  enabled: false
+  draft_tokens_k: 4
+  verifier: "local"  # local | api
+  draft_model: "qwen2.5-0.5b-instruct-q4_k_m.gguf"
+  confidence_threshold: 0.85
