@@ -14,14 +14,11 @@ logger = get_logger(__name__)
 
 
 class RequestLogger:
-    """Async, non-blocking request logger that persists to the database.
-
-    Uses fire-and-forget asyncio tasks to avoid blocking the response path.
-    """
+    """Async, non-blocking request logger that persists to the database."""
 
     def __init__(self, db_manager: DatabaseManager) -> None:
         self._db = db_manager
-        self._queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=10000)
+        self._queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue(maxsize=10000)
         self._task: asyncio.Task | None = None  # type: ignore[type-arg]
         self._running = False
 
@@ -32,13 +29,17 @@ class RequestLogger:
         logger.info("request_logger_started")
 
     async def stop(self) -> None:
-        """Stop the background log writer, flushing remaining items."""
+        """Stop the background log writer gracefully after flushing queued items."""
         self._running = False
         if self._task:
-            self._task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await self._task
-        # Flush remaining
+            with contextlib.suppress(asyncio.QueueFull):
+                self._queue.put_nowait(None)
+            try:
+                await asyncio.wait_for(self._task, timeout=2.0)
+            except (TimeoutError, asyncio.CancelledError):
+                self._task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await self._task
         await self._flush_queue()
 
     def log_request(self, data: dict[str, Any]) -> None:
@@ -59,9 +60,11 @@ class RequestLogger:
 
     async def _writer_loop(self) -> None:
         """Background loop that writes queued log entries to DB."""
-        while self._running:
+        while self._running or not self._queue.empty():
             try:
-                data = await asyncio.wait_for(self._queue.get(), timeout=1.0)
+                data = await asyncio.wait_for(self._queue.get(), timeout=0.5)
+                if data is None:
+                    break
                 await self.log_request_sync(data)
             except TimeoutError:
                 continue
@@ -79,6 +82,7 @@ class RequestLogger:
         while not self._queue.empty():
             try:
                 data = self._queue.get_nowait()
-                await self.log_request_sync(data)
+                if data is not None:
+                    await self.log_request_sync(data)
             except Exception:
                 break

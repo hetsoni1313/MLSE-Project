@@ -48,6 +48,8 @@ class RequestLog(Base):
     ttft_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
     tpot_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
     backend: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
+    decoding_strategy: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    decoding_params: Mapped[str | None] = mapped_column(Text, nullable=True)
     tokens_per_second: Mapped[float | None] = mapped_column(Float, nullable=True)
     estimated_cost: Mapped[float] = mapped_column(Float, default=0.0)
     fallback_used: Mapped[bool] = mapped_column(Boolean, default=False)

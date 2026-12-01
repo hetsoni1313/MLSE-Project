@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import time
 from datetime import UTC, datetime
 
@@ -76,6 +77,12 @@ async def classify(req: ClassifyRequest, request: Request) -> ClassifyResponse:
     ttft_ms = round(result.ttft_ms, 3) if result.ttft_ms is not None else None
     tpot_ms = round(result.tpot_ms, 3) if result.tpot_ms is not None else None
     backend_tag = result.backend or actual_route
+    decoding_cfg = getattr(app_state.settings.model, "decoding", None)
+    default_params = decoding_cfg.to_llama_params() if decoding_cfg else {"strategy": "greedy"}
+    eff_decoding_params = result.decoding_params or default_params
+    eff_decoding_strategy = result.decoding_strategy or str(
+        eff_decoding_params.get("strategy", "greedy")
+    )
 
     correct: bool | None = None
     if req.ground_truth:
@@ -94,6 +101,8 @@ async def classify(req: ClassifyRequest, request: Request) -> ClassifyResponse:
         "user_id": req.user_id,
         "route": actual_route,
         "backend": backend_tag,
+        "decoding_strategy": eff_decoding_strategy,
+        "decoding_params": json.dumps(eff_decoding_params, sort_keys=True),
         "model_name": result.model_name,
         "input_text": req.message,
         "predicted_label": result.prediction,
@@ -111,9 +120,9 @@ async def classify(req: ClassifyRequest, request: Request) -> ClassifyResponse:
         "fallback_used": fallback_used,
         "fallback_reason": fallback_reason,
         "error": result.error,
-        "experiment_mode": "shadow"
-        if shadow_prediction is not None
-        else routing_engine.config.mode,
+        "experiment_mode": (
+            "shadow" if shadow_prediction is not None else routing_engine.config.mode
+        ),
     }
 
     request_logger.log_request(log_data)
@@ -140,6 +149,8 @@ async def classify(req: ClassifyRequest, request: Request) -> ClassifyResponse:
         backend=backend_tag,
         input_tokens=result.input_tokens,
         output_tokens=result.output_tokens,
+        decoding_strategy=eff_decoding_strategy,
+        decoding_params=eff_decoding_params,
         fallback_used=fallback_used,
         fallback_reason=fallback_reason,
         model_name=result.model_name,

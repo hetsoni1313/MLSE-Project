@@ -93,6 +93,44 @@ class SpeculativeSettings(BaseModel):
     confidence_threshold: float = Field(default=0.85, ge=0.0, le=1.0)
 
 
+class DecodingSettings(BaseModel):
+    """Decoding strategy configuration for reproducible inference."""
+
+    model_config = SettingsConfigDict(extra="ignore")
+
+    strategy: str = Field(default="greedy", pattern=r"^(greedy|top_k|top_p)$")
+    temperature: float = Field(default=0.0, ge=0.0, le=2.0)
+    top_k: int = Field(default=40, ge=0)
+    top_p: float = Field(default=0.95, ge=0.0, le=1.0)
+    seed: int = 42
+
+    def to_llama_params(
+        self,
+        *,
+        max_tokens: int = 30,
+        stop: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Build explicit llama.cpp decoding params preserving greedy defaults."""
+        if self.strategy == "greedy":
+            temp, k, p = 0.0, 1, 1.0
+        elif self.strategy == "top_k":
+            temp, k, p = float(self.temperature), int(self.top_k), 1.0
+        else:
+            temp, k, p = float(self.temperature), 0, float(self.top_p)
+
+        params: dict[str, Any] = {
+            "strategy": self.strategy,
+            "temperature": temp,
+            "top_k": k,
+            "top_p": p,
+            "seed": int(self.seed),
+            "max_tokens": int(max_tokens),
+        }
+        if stop:
+            params["stop"] = list(stop)
+        return params
+
+
 class ModelSettings(BaseSettings):
     """Model serving configuration."""
 
@@ -105,6 +143,7 @@ class ModelSettings(BaseSettings):
     n_threads: int = 4
     model_cache_dir: str = Field(default=os.path.expanduser("~/.cache/llmops-governance/models"))
     speculative: SpeculativeSettings = Field(default_factory=SpeculativeSettings)
+    decoding: DecodingSettings = Field(default_factory=DecodingSettings)
 
 
 class PricingConfig(BaseSettings):
@@ -177,6 +216,8 @@ class Settings(BaseSettings):
             model_section = dict(model_cfg["model"])
             if "speculative" in model_cfg and "speculative" not in model_section:
                 model_section["speculative"] = model_cfg["speculative"]
+            if "decoding" in model_cfg and "decoding" not in model_section:
+                model_section["decoding"] = model_cfg["decoding"]
             overrides["model"] = model_section
 
         return cls(**overrides)

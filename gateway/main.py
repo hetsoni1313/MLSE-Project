@@ -62,9 +62,11 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         baseline = MockBaselineBackend()
     app.state.baseline_backend = baseline
 
+    decoding_params = settings.model.decoding.to_llama_params(max_tokens=30, stop=["\n"])
     local = LocalModelBackend(
         server_url=settings.model.llama_server_url,
         timeout_ms=settings.model.local_model_timeout_ms,
+        decoding_params=decoding_params,
     )
     app.state.local_backend = local
 
