@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from llmops_governance.context_scaling import classify_prompt_bucket
 from llmops_governance.logging.setup import get_logger
 from llmops_governance.metrics.repository import (
     RequestLogRepository,
@@ -38,6 +39,16 @@ def _is_real_number(val: object) -> bool:
     return isinstance(val, int | float) and not isinstance(val, bool)
 
 
+def _extract_prompt_tokens(row: object) -> int:
+    n_prompt = getattr(row, "n_prompt_tokens", None)
+    if _is_real_number(n_prompt):
+        return int(n_prompt)  # type: ignore[arg-type]
+    in_tok = getattr(row, "input_tokens", None)
+    if _is_real_number(in_tok):
+        return int(in_tok)  # type: ignore[arg-type]
+    return 0
+
+
 class RollbackMonitor:
     """Background monitor that evaluates local model performance.
 
@@ -45,7 +56,7 @@ class RollbackMonitor:
     1. Accuracy below threshold (requires sufficient ground-truth labels)
     2. Error rate above threshold
     3. p95 TTFT above threshold (prefill SLO, when configured and logged)
-    4. p95 TPOT above threshold (decode SLO, when configured and logged)
+    4. p95 TPOT above threshold (context-aware bucket SLOs when configured, else flat TPOT SLO)
     5. p95 total latency above threshold (backward-compatible total SLO)
     """
 
@@ -61,6 +72,7 @@ class RollbackMonitor:
         max_p95_latency_ms: float = 5000.0,
         max_p95_ttft_ms: float | None = None,
         max_p95_tpot_ms: float | None = None,
+        context_buckets: dict[str, dict[str, float | int | None]] | None = None,
         check_interval_seconds: int = 30,
     ) -> None:
         self._routing = routing_engine
@@ -72,6 +84,7 @@ class RollbackMonitor:
         self._max_p95_latency_ms = max_p95_latency_ms
         self._max_p95_ttft_ms = max_p95_ttft_ms
         self._max_p95_tpot_ms = max_p95_tpot_ms
+        self._context_buckets = context_buckets
         self._check_interval = check_interval_seconds
         self._task: asyncio.Task | None = None  # type: ignore[type-arg]
         self._running = False
@@ -106,6 +119,56 @@ class RollbackMonitor:
             except Exception as e:
                 logging.exception("rollback_monitor_error", extra={"error": str(e)})
 
+    async def _check_tpot_slos(self, session: object, recent: list[object]) -> bool:
+        """Check context-bucketed or flat TPOT p95 SLOs."""
+        if self._context_buckets:
+            bucket_tpots: dict[str, tuple[list[float], float | None]] = {}
+            for r in recent:
+                tpot_val = getattr(r, "tpot_ms", None)
+                if not _is_real_number(tpot_val):
+                    continue
+                b_name, b_thresh = classify_prompt_bucket(
+                    _extract_prompt_tokens(r), self._context_buckets
+                )
+                entry = bucket_tpots.setdefault(b_name, ([], b_thresh))
+                entry[0].append(float(tpot_val))  # type: ignore[arg-type]
+
+            evaluated_bucket = False
+            for b_name, (vals, b_thresh) in bucket_tpots.items():
+                if len(vals) < _MIN_SAMPLE_THRESHOLD:
+                    continue
+                evaluated_bucket = True
+                vals.sort()
+                p95_tpot = vals[min(int(len(vals) * _P95_PERCENTILE), len(vals) - 1)]
+                if b_thresh is not None and p95_tpot > b_thresh:
+                    await self._trigger_rollback(
+                        session,
+                        trigger=f"p95_tpot_{b_name}",
+                        value=p95_tpot,
+                        threshold=b_thresh,
+                    )
+                    return True
+            if evaluated_bucket:
+                return False
+
+        if self._max_p95_tpot_ms is not None:
+            tpots = sorted(
+                float(getattr(r, "tpot_ms", None))
+                for r in recent
+                if _is_real_number(getattr(r, "tpot_ms", None))
+            )
+            if len(tpots) >= _MIN_SAMPLE_THRESHOLD:
+                p95_tpot = tpots[min(int(len(tpots) * _P95_PERCENTILE), len(tpots) - 1)]
+                if p95_tpot > self._max_p95_tpot_ms:
+                    await self._trigger_rollback(
+                        session,
+                        trigger="p95_tpot",
+                        value=p95_tpot,
+                        threshold=self._max_p95_tpot_ms,
+                    )
+                    return True
+        return False
+
     async def _check_latency_slos(self, session: object, recent: list[object]) -> bool:
         """Check separated TTFT, TPOT, and backward-compatible total latency SLOs."""
         if len(recent) < _MIN_SAMPLE_THRESHOLD:
@@ -128,22 +191,8 @@ class RollbackMonitor:
                     )
                     return True
 
-        if self._max_p95_tpot_ms is not None:
-            tpots = sorted(
-                float(getattr(r, "tpot_ms", None))
-                for r in recent
-                if _is_real_number(getattr(r, "tpot_ms", None))
-            )
-            if len(tpots) >= _MIN_SAMPLE_THRESHOLD:
-                p95_tpot = tpots[min(int(len(tpots) * _P95_PERCENTILE), len(tpots) - 1)]
-                if p95_tpot > self._max_p95_tpot_ms:
-                    await self._trigger_rollback(
-                        session,
-                        trigger="p95_tpot",
-                        value=p95_tpot,
-                        threshold=self._max_p95_tpot_ms,
-                    )
-                    return True
+        if await self._check_tpot_slos(session, recent):
+            return True
 
         latencies = sorted(
             float(getattr(r, "latency_ms", 0.0))

@@ -64,6 +64,23 @@ class RoutingSettings(BaseSettings):
         return v
 
 
+class ContextBucketThreshold(BaseModel):
+    """Context-length bucket threshold for TPOT decode SLOs."""
+
+    model_config = SettingsConfigDict(extra="ignore")
+
+    max_tokens: int | None = Field(default=None, ge=1)
+    max_p95_tpot_ms: float = Field(default=150.0, gt=0.0)
+
+
+def _default_context_buckets() -> dict[str, ContextBucketThreshold]:
+    return {
+        "short": ContextBucketThreshold(max_tokens=512, max_p95_tpot_ms=150.0),
+        "medium": ContextBucketThreshold(max_tokens=2048, max_p95_tpot_ms=200.0),
+        "long": ContextBucketThreshold(max_tokens=None, max_p95_tpot_ms=300.0),
+    }
+
+
 class RollbackSettings(BaseSettings):
     """Automatic rollback thresholds."""
 
@@ -79,6 +96,9 @@ class RollbackSettings(BaseSettings):
     max_p95_tpot_ms: float | None = 150.0
     check_interval_seconds: int = 30
     local_percentage_on_rollback: int = 0
+    context_buckets: dict[str, ContextBucketThreshold] = Field(
+        default_factory=_default_context_buckets
+    )
 
 
 class SpeculativeSettings(BaseModel):

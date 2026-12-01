@@ -6,8 +6,9 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
-
 from dashboard.services.db_service import DashboardDB
+
+from llmops_governance.context_scaling import compute_scaling_by_prompt_length
 from llmops_governance.metrics.latency_budget import (
     compute_backend_ttft_tpot_summary,
     compute_latency_budget_breakdown,
@@ -122,3 +123,41 @@ def render() -> None:
             st.plotly_chart(fig, use_container_width=True)
         else:
             st.info("No tokens-per-second data recorded.")
+
+    st.subheader("Prompt-Length Context Scaling (KV Cache Effect)")
+    scaling = compute_scaling_by_prompt_length(rows)
+    if scaling["scatter"]:
+        sc_df = pd.DataFrame(scaling["scatter"])
+        c1, c2 = st.columns(2)
+        with c1:
+            tpot_pts = sc_df.dropna(subset=["tpot_ms"])
+            if not tpot_pts.empty:
+                fig_tpot_ctx = px.scatter(
+                    tpot_pts,
+                    x="n_prompt_tokens",
+                    y="tpot_ms",
+                    color="backend",
+                    title="Decode TPOT vs Prompt Tokens",
+                )
+                fig_tpot_ctx.update_layout(
+                    xaxis_title="Prompt Tokens", yaxis_title="TPOT (ms)", height=320
+                )
+                st.plotly_chart(fig_tpot_ctx, use_container_width=True)
+        with c2:
+            ttft_pts = sc_df.dropna(subset=["ttft_ms"])
+            if not ttft_pts.empty:
+                fig_ttft_ctx = px.scatter(
+                    ttft_pts,
+                    x="n_prompt_tokens",
+                    y="ttft_ms",
+                    color="backend",
+                    title="Prefill TTFT vs Prompt Tokens",
+                )
+                fig_ttft_ctx.update_layout(
+                    xaxis_title="Prompt Tokens", yaxis_title="TTFT (ms)", height=320
+                )
+                st.plotly_chart(fig_ttft_ctx, use_container_width=True)
+        if scaling["buckets"]:
+            st.dataframe(pd.DataFrame(scaling["buckets"]), use_container_width=True, hide_index=True)
+    else:
+        st.info("No prompt-token scaling telemetry recorded yet.")

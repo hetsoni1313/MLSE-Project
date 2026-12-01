@@ -108,6 +108,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     app.state.request_logger = request_logger
 
     # ── Rollback Monitor ──────────────────────────────────────────────
+    context_buckets_cfg = {
+        name: spec.model_dump() for name, spec in settings.rollback.context_buckets.items()
+    }
     rollback_monitor = RollbackMonitor(
         routing_engine=routing_engine,
         db_manager=db_manager,
@@ -118,6 +121,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         max_p95_latency_ms=settings.rollback.max_p95_latency_ms,
         max_p95_ttft_ms=settings.rollback.max_p95_ttft_ms,
         max_p95_tpot_ms=settings.rollback.max_p95_tpot_ms,
+        context_buckets=context_buckets_cfg,
         check_interval_seconds=settings.rollback.check_interval_seconds,
     )
     if settings.rollback.enabled:
