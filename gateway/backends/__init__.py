@@ -19,6 +19,7 @@ class PredictionResult:
     output_tokens: int = 0
     model_name: str = ""
     backend: str = ""
+    model_bytes: int | None = None
     valid_output: bool = True
     error: str | None = None
     raw_response: str = ""

@@ -22,10 +22,15 @@ class RequestLogRecord(BaseModel):
     valid_output: bool = True
     input_tokens: int = 0
     output_tokens: int = 0
+    n_prompt_tokens: int | None = None
+    n_output_tokens: int | None = None
     latency_ms: float = 0.0
     total_ms: float | None = None
     ttft_ms: float | None = None
     tpot_ms: float | None = None
+    model_bytes: int | None = None
+    bandwidth_gbps: float | None = None
+    achieved_mbu: float | None = None
     backend: str | None = None
     decoding_strategy: str | None = None
     decoding_params: str | None = None

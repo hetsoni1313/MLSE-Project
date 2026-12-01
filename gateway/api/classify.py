@@ -10,7 +10,9 @@ from fastapi import APIRouter, Request
 
 from gateway.backends import PredictionResult
 from gateway.routing.engine import Route
+from llmops_governance.hardware import get_peak_bandwidth_gbps
 from llmops_governance.logging.setup import get_logger
+from llmops_governance.mbu_analytics import compute_safe_request_mbu
 from llmops_governance.schemas.requests import ClassifyRequest, ClassifyResponse
 
 logger = get_logger(__name__)
@@ -77,6 +79,16 @@ async def classify(req: ClassifyRequest, request: Request) -> ClassifyResponse:
     ttft_ms = round(result.ttft_ms, 3) if result.ttft_ms is not None else None
     tpot_ms = round(result.tpot_ms, 3) if result.tpot_ms is not None else None
     backend_tag = result.backend or actual_route
+    bandwidth_gbps = getattr(app_state, "bandwidth_gbps", None)
+    if bandwidth_gbps is None:
+        bandwidth_gbps = get_peak_bandwidth_gbps()
+    achieved_mbu = compute_safe_request_mbu(
+        backend=backend_tag,
+        model_bytes=result.model_bytes,
+        tpot_ms=tpot_ms,
+        bandwidth_gbps=bandwidth_gbps,
+        error=result.error,
+    )
     decoding_cfg = getattr(app_state.settings.model, "decoding", None)
     default_params = decoding_cfg.to_llama_params() if decoding_cfg else {"strategy": "greedy"}
     eff_decoding_params = result.decoding_params or default_params
@@ -112,10 +124,14 @@ async def classify(req: ClassifyRequest, request: Request) -> ClassifyResponse:
         "input_tokens": result.input_tokens,
         "output_tokens": result.output_tokens,
         "n_prompt_tokens": result.input_tokens,
+        "n_output_tokens": result.output_tokens,
         "latency_ms": total_ms,
         "total_ms": total_ms,
         "ttft_ms": ttft_ms,
         "tpot_ms": tpot_ms,
+        "model_bytes": result.model_bytes,
+        "bandwidth_gbps": bandwidth_gbps if backend_tag.startswith("local") else None,
+        "achieved_mbu": achieved_mbu,
         "tokens_per_second": result.tokens_per_second,
         "estimated_cost": estimated_cost,
         "fallback_used": fallback_used,
@@ -151,6 +167,10 @@ async def classify(req: ClassifyRequest, request: Request) -> ClassifyResponse:
         input_tokens=result.input_tokens,
         output_tokens=result.output_tokens,
         n_prompt_tokens=result.input_tokens,
+        n_output_tokens=result.output_tokens,
+        model_bytes=result.model_bytes,
+        bandwidth_gbps=bandwidth_gbps if backend_tag.startswith("local") else None,
+        achieved_mbu=achieved_mbu,
         decoding_strategy=eff_decoding_strategy,
         decoding_params=eff_decoding_params,
         fallback_used=fallback_used,
