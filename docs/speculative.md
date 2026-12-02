@@ -6,15 +6,15 @@ In memory-bandwidth-bound autoregressive decoding (`batch size = 1`), reading al
 
 Suppose a lightweight draft model proposes $k$ sequential tokens and each token is independently accepted with probability $\alpha \in [0, 1]$ (ending at the first mismatch plus 1 correction token from the target model). The **expected number of accepted tokens per target forward step** is the truncated geometric sum:
 
-$$\mathbb{E}[\text{accepted tokens per step}] = \sum_{i=0}^{k} \alpha^i = \frac{1 - \alpha^{k+1}}{1 - \alpha}$$
+$$\mathbb{E}[\mathrm{accepted\ tokens\ per\ step}] = \sum_{i=0}^{k} \alpha^i = \frac{1 - \alpha^{k+1}}{1 - \alpha}$$
 
-Accounting for the serial latency of running the draft model $k$ times at relative step cost $c = t_{\text{draft}} / t_{\text{target}}$, ideal theoretical speedup is:
+Accounting for the serial latency of running the draft model $k$ times at relative step cost $c = t_{\mathrm{draft}} / t_{\mathrm{target}}$, ideal theoretical speedup is:
 
-$$\text{Speedup}_{\text{theory}}(\alpha, k, c) = \frac{1 - \alpha^{k+1}}{(1 - \alpha)(1 + k \cdot c)}$$
+$$\mathrm{Speedup}_{\mathrm{theory}}(\alpha, k, c) = \frac{1 - \alpha^{k+1}}{(1 - \alpha)(1 + k \cdot c)}$$
 
 ### Theoretical Reference Table ($k = 4$, $c = 0.20$)
 
-| Acceptance Rate $\alpha$ | $\mathbb{E}[\text{tokens/step}]$ | Ideal Speedup ($c = 0.20$) |
+| Acceptance Rate $\alpha$ | $\mathbb{E}[\mathrm{tokens/step}]$ | Ideal Speedup ($c = 0.20$) |
 |---:|---:|---:|
 | 0.50 | 1.94 | 1.08x |
 | 0.70 | 2.77 | 1.54x |

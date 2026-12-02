@@ -84,9 +84,15 @@ We evaluate `F16`, `Q8_0`, and `Q4_K_M` quantizations on identical Banking77 gol
 
 ## KV Cache & Context-Length Scaling
 
-During autoregressive decoding at prompt length $L$, every generated token must stream both the model weights ($W$) and the accumulated Key/Value tensors (`KV(L) = 2 * n_layers * n_kv_heads * head_dim * bytes_per_elem * L`) from unified memory, yielding predicted decode time per output token `TPOT(L) ≈ (W + KV(L)) / BW`. By running controlled prompts from 128 to 4096 tokens (`scripts/benchmark_context_scaling.py`), we fit linear scaling `TPOT = a + b * L` and locate the crossover length `L* = W / kv_bytes_per_token` where KV-cache traffic equals weight reads.
+During autoregressive decoding at prompt length $L$, every generated token streams both model weights ($W$) and accumulated Key/Value tensors from unified memory:
 
-- **Bandwidth Bottleneck vs Capacity Bottleneck:** On memory-bandwidth-bound decode (e.g., Apple Silicon 16 GB unified memory), KV-cache growth slows down token generation continuously as a **bandwidth bottleneck** long before total resident memory (`W + KV_pool`) exhausts RAM and triggers swapping or OOM (**capacity bottleneck**). Even when Q4_K_M weights (~0.99 GB) plus a 4096-token FP16 KV cache fit comfortably inside 16 GB unified memory, streaming additional KV bytes on every step proportionally raises TPOT—which is why `RollbackMonitor` evaluates TPOT against context-length SLO buckets (`short <= 512`, `medium <= 2048`, `long > 2048`) rather than one flat threshold.
+$$
+\mathrm{KV}(L) = 2 \cdot n_{\mathrm{layers}} \cdot n_{\mathrm{kv}} \cdot d_{\mathrm{head}} \cdot b_{\mathrm{elem}} \cdot L, \qquad \mathrm{TPOT}(L) \approx \frac{W + \mathrm{KV}(L)}{\mathrm{BW}}
+$$
+
+where $n_{\mathrm{layers}}$ is the layer count, $n_{\mathrm{kv}}$ is the KV-head count (`n_kv_heads`), $d_{\mathrm{head}}$ is head dimension (`head_dim`), and $b_{\mathrm{elem}}$ is bytes per KV element. By running controlled prompts from 128 to 4096 tokens (`scripts/benchmark_context_scaling.py`), we fit linear scaling $\mathrm{TPOT}(L) = a + b L$ and locate the crossover length $L^{*} = W / b_{\mathrm{kv}}$ (where $b_{\mathrm{kv}}$ denotes per-token KV bytes, `kv_bytes_per_token`) where KV-cache traffic equals weight reads.
+
+- **Bandwidth Bottleneck vs Capacity Bottleneck:** On memory-bandwidth-bound decode (e.g., Apple Silicon 16 GB unified memory), KV-cache growth slows down token generation continuously as a **bandwidth bottleneck** long before total resident memory ($W + M_{\mathrm{kv}}$, i.e., `W + KV_pool`) exhausts RAM and triggers swapping or OOM (**capacity bottleneck**). Even when Q4_K_M weights (~0.99 GB) plus a 4096-token FP16 KV cache fit comfortably inside 16 GB unified memory, streaming additional KV bytes on every step proportionally raises TPOT—which is why `RollbackMonitor` evaluates TPOT against context-length SLO buckets (`short <= 512`, `medium <= 2048`, `long > 2048`) rather than one flat threshold.
 - **Reproduce on live `llama-server`:**
   ```bash
   python scripts/benchmark_context_scaling.py --model Q4_K_M --lengths 128 256 512 1024 2048 4096 --repeats 5
