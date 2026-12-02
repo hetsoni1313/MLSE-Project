@@ -405,3 +405,12 @@ MODEL_CACHE_DIR=/path/to/models docker compose --profile full up -d  # + contain
 ## License & Acknowledgments
 
 Released under the [MIT License](LICENSE). Built with [PolyAI/Banking77](https://huggingface.co/datasets/PolyAI/banking77), [Qwen2.5-1.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct), and [llama.cpp](https://github.com/ggerganov/llama.cpp).
+
+---
+
+## TEAM: BUG BUSTERS
+
+| **Het Katrodiya** |              202518005
+| **D Ram Prahasith Sharma** |     202518009
+| **Vrushil Panwala** |            202518010
+| **Aksh Patel** |                 202518046
