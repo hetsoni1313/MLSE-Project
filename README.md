@@ -410,7 +410,10 @@ Released under the [MIT License](LICENSE). Built with [PolyAI/Banking77](https:/
 
 ## TEAM: BUG BUSTERS
 
-| **Het Katrodiya** |              202518005
-| **D Ram Prahasith Sharma** |     202518009
-| **Vrushil Panwala** |            202518010
-| **Aksh Patel** |                 202518046
+**Het Katrodiya :**              202518005
+
+**D Ram Prahasith Sharma :**     202518009
+
+**Vrushil Panwala :**            202518010
+
+**Aksh Patel :**                 202518046
