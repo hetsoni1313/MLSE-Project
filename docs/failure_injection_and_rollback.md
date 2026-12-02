@@ -74,7 +74,7 @@ The platform includes a dedicated `FaultInjectionBackend` ([`gateway/backends/fa
 | **1. Server Unavailable** | Injected HTTP 503 / connection drop | `FallbackHandler` intercepts failure, routes to Commercial Baseline API | **Zero 5xx errors**, HTTP 200 OK returned |
 | **2. Request Timeout** | Sleep delay exceeding `local_model_timeout_ms` (10s) | Circuit breaker increments failure count, `FallbackHandler` redirects to Baseline | HTTP 200 OK returned with `fallback_used: true` |
 | **3. Random Error Rate** | Configurable % of requests fail with `[FAULT INJECTION] Random error` | `RollbackMonitor` detects error rate > 5%, triggers automatic rollback | Traffic shifts to 100% baseline |
-| **4. High Latency** | Artificial latency injection (> 5,000ms) | `RollbackMonitor` detects $p95 > 5000\text{ ms}$, triggers automatic rollback | Traffic shifts to 100% baseline |
+| **4. High Latency** | Artificial latency injection (> 5,000ms) | `RollbackMonitor` detects $p_{95} \gt 5000\thinspace\mathrm{ms}$, triggers automatic rollback | Traffic shifts to 100% baseline |
 | **5. Invalid Outputs** | Injected prediction `"INVALID_INJECTED_LABEL"` | `validate_label()` fails, `FallbackHandler` reroutes to Baseline | Correct baseline intent returned |
 | **6. Degraded Accuracy** | Systematically replaces correct label with wrong Banking77 intent | `RollbackMonitor` detects accuracy < 85% on $\ge 30$ labelled samples, triggers rollback | Local traffic reduced to 0% |
 
@@ -155,7 +155,7 @@ The following data was captured during the execution of `./scripts/run_failure_d
 - **Local Model State**: Injected unavailable fault.
 - **Requests Sent**: 5 requests intended for the local model.
 - **Observed Route**: `baseline` (100% of requests).
-- **Fallback Triggered**: 5 / 5 requests ($100\%$).
+- **Fallback Triggered**: 5 / 5 requests (100%).
 - **Client Status Code**: HTTP 200 OK.
 - **Client-Observed Availability**: **100.0%** (zero failed requests).
 

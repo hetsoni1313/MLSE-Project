@@ -9,39 +9,39 @@ The LLMOps Governance Platform is a monolithic but modular system with clear sep
 ```mermaid
 graph TB
     subgraph "Client Layer"
-        CLI[CLI / curl]
-        Replay[Traffic Replay Engine]
-        Tests[Test Suite]
+        CLI["CLI / curl"]
+        Replay["Traffic Replay Engine"]
+        Tests["Test Suite"]
     end
 
     subgraph "Gateway Layer"
-        API[FastAPI Gateway<br/>POST /classify<br/>GET /health, /metrics<br/>PUT /admin/config]
-        Router[Routing Engine<br/>Weighted, Sticky, Shadow, Canary]
-        FH[Fallback Handler]
-        RM[Rollback Monitor<br/>Background Task]
-        CB[Circuit Breaker]
-        Auth[API Key Auth<br/>Admin endpoints]
+        API["FastAPI Gateway<br/>POST /classify<br/>GET /health, /metrics<br/>PUT /admin/config"]
+        Router["Routing Engine<br/>Weighted, Sticky, Shadow, Canary"]
+        FH["Fallback Handler"]
+        RM["Rollback Monitor<br/>Background Task"]
+        CB["Circuit Breaker"]
+        Auth["API Key Auth<br/>Admin endpoints"]
     end
 
     subgraph "Backend Layer"
-        Baseline[Baseline API Backend<br/>OpenAI / Mock]
-        Local[Local Model Backend<br/>llama.cpp client]
-        FI[Fault Injection Backend<br/>Dev-only wrapper]
+        Baseline["Baseline API Backend<br/>OpenAI / Mock"]
+        Local["Local Model Backend<br/>llama.cpp client"]
+        FI["Fault Injection Backend<br/>Dev-only wrapper"]
     end
 
     subgraph "Serving Layer"
-        LlamaServer[llama.cpp Server<br/>GGUF Q4_K_M<br/>OpenAI-compatible API]
+        LlamaServer["llama.cpp Server<br/>GGUF Q4_K_M<br/>OpenAI-compatible API"]
     end
 
     subgraph "Data Layer"
-        DB[(PostgreSQL / SQLite<br/>Request Logs<br/>Experiments<br/>Rollback Events)]
-        Repo[Repository Pattern<br/>Async CRUD]
+        DB[("PostgreSQL / SQLite<br/>Request Logs<br/>Experiments<br/>Rollback Events")]
+        Repo["Repository Pattern<br/>Async CRUD"]
     end
 
     subgraph "Analytics Layer"
-        Eval[Evaluation Engine<br/>Accuracy, F1, Latency]
-        Cost[Cost Calculator<br/>Break-even Analysis]
-        Dashboard[Streamlit Dashboard<br/>6 Pages, Plotly Charts]
+        Eval["Evaluation Engine<br/>Accuracy, F1, Latency"]
+        Cost["Cost Calculator<br/>Break-even Analysis"]
+        Dashboard["Streamlit Dashboard<br/>6 Pages, Plotly Charts"]
     end
 
     CLI --> API
